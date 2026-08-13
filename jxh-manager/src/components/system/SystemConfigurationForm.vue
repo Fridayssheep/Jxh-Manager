@@ -321,6 +321,23 @@ onMounted(() => { void load() })
                 {{ fieldError(paths.ai.max_question_chars) }}
               </p>
             </label>
+            <label class="thinking-setting">
+              <span>
+                <b>模型思考模式</b>
+                <small v-if="fieldManaged(paths.ai.thinking_enabled)">环境托管</small>
+                <em>提高申请资料和专业关系解析准确度，可能增加响应时间和模型用量。</em>
+              </span>
+              <span class="setting-switch">
+                <input
+                  v-model="draft.ai.thinking_enabled"
+                  data-test="config-ai-thinking-enabled"
+                  type="checkbox"
+                  :disabled="fieldDisabled(paths.ai.thinking_enabled)"
+                />
+                <i aria-hidden="true"></i>
+                <b>{{ draft.ai.thinking_enabled ? '已开启' : '已关闭' }}</b>
+              </span>
+            </label>
           </div>
         </section>
 
@@ -620,6 +637,33 @@ onMounted(() => { void load() })
   font-size: 10px;
   font-weight: 700;
 }
+
+.thinking-setting {
+  display: flex;
+  grid-column: 1 / -1;
+  min-height: 62px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.thinking-setting > span:first-child { display: grid; gap: 3px; min-width: 0; }
+.thinking-setting > span:first-child b { font-size: 12px; }
+.thinking-setting small { color: var(--color-info); font-size: 10px; font-style: normal; }
+.thinking-setting em { color: var(--color-text-secondary); font-size: 10px; font-style: normal; line-height: 1.4; }
+.setting-switch { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; cursor: pointer; }
+.setting-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.setting-switch i { position: relative; width: 34px; height: 20px; background: var(--color-border-strong); border-radius: 10px; transition: background .16s ease; }
+.setting-switch i::after { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; content: ''; background: var(--color-surface); border-radius: 50%; transition: transform .16s ease; }
+.setting-switch input:checked + i { background: var(--color-brand-action); }
+.setting-switch input:checked + i::after { transform: translateX(14px); }
+.setting-switch input:focus-visible + i { outline: 2px solid var(--color-brand-action); outline-offset: 2px; }
+.setting-switch input:disabled + i { opacity: .55; cursor: not-allowed; }
+.setting-switch b { min-width: 36px; color: var(--color-text-secondary); font-size: 10px; }
 
 input {
   width: 100%;

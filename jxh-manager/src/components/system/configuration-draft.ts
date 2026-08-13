@@ -24,6 +24,7 @@ export type SystemConfigurationDraft = {
     model: string
     timeout_sec: string | number
     max_question_chars: string | number
+    thinking_enabled: boolean
   }
   quote: {
     base_url: string
@@ -54,6 +55,7 @@ export const CONFIGURATION_FIELD_PATHS = {
     model: 'ai.model',
     timeout_sec: 'ai.timeout_sec',
     max_question_chars: 'ai.max_question_chars',
+    thinking_enabled: 'ai.thinking_enabled',
   },
   quote: {
     base_url: 'quote.base_url',
@@ -140,6 +142,7 @@ export function cloneSystemConfigurationDraft(
       model: configuration.ai.model,
       timeout_sec: String(configuration.ai.timeout_sec),
       max_question_chars: String(configuration.ai.max_question_chars),
+      thinking_enabled: configuration.ai.thinking_enabled,
     },
     quote: {
       base_url: configuration.quote.base_url,
@@ -346,6 +349,7 @@ export function isSystemConfigurationDraftDirty(
     textChanged(configuration, paths.ai.model, draft.ai.model, configuration.ai.model) ||
     integerChanged(configuration, paths.ai.timeout_sec, draft.ai.timeout_sec, configuration.ai.timeout_sec) ||
     integerChanged(configuration, paths.ai.max_question_chars, draft.ai.max_question_chars, configuration.ai.max_question_chars) ||
+    (isEditable(configuration, paths.ai.thinking_enabled) && draft.ai.thinking_enabled !== configuration.ai.thinking_enabled) ||
     textChanged(configuration, paths.quote.base_url, draft.quote.base_url, configuration.quote.base_url) ||
     integerChanged(configuration, paths.quote.timeout_sec, draft.quote.timeout_sec, configuration.quote.timeout_sec) ||
     textChanged(configuration, paths.time.app_timezone, draft.time.app_timezone, configuration.time.app_timezone) ||
@@ -429,6 +433,10 @@ export function toSystemConfigurationPatch(
     configuration.ai.max_question_chars,
   )
   if (aiMaxQuestionChars !== undefined) ai.max_question_chars = aiMaxQuestionChars
+  if (isEditable(configuration, paths.ai.thinking_enabled)
+    && draft.ai.thinking_enabled !== configuration.ai.thinking_enabled) {
+    ai.thinking_enabled = draft.ai.thinking_enabled
+  }
   if (hasKeys(ai)) patch.ai = ai
 
   const quoteBaseURL = changedTextValue(configuration, paths.quote.base_url, draft.quote.base_url, configuration.quote.base_url)

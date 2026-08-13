@@ -1082,6 +1082,9 @@ paths:
       operationId: listJoinMajorCodeEvidence
       x-stage: phase_2
       x-status: implemented
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
           description: 当前证据版本及按入学年份、专业代码聚合的样本
@@ -3810,6 +3813,34 @@ components:
           type: string
           minLength: 1
           maxLength: 500
+        assessments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MajorAssessment'
+        matching_samples:
+          type: integer
+          minimum: 0
+        conflicting_samples:
+          type: integer
+          minimum: 0
+        uncertain_samples:
+          type: integer
+          minimum: 0
+    MajorAssessment:
+      type: object
+      additionalProperties: false
+      required: [major, relation, confidence]
+      properties:
+        major:
+          type: string
+          minLength: 1
+          maxLength: 128
+        relation:
+          type: string
+          enum: [match, conflict, uncertain]
+        confidence:
+          type: string
+          enum: [high, medium, low]
     RosterAssessment:
       type: object
       additionalProperties: false
@@ -3827,7 +3858,7 @@ components:
       properties:
         rule_version:
           type: integer
-          const: 2
+          enum: [2, 3]
         outcome:
           type: string
           enum: [passed, rejected, dependency_pending]
@@ -3854,7 +3885,7 @@ components:
       properties:
         rule_version:
           type: integer
-          const: 2
+          const: 3
         status:
           type: string
           enum: [building, ready, failed]
@@ -3893,7 +3924,7 @@ components:
     MajorCodeEvidenceIndex:
       type: object
       additionalProperties: false
-      required: [rule_state, rule, items]
+      required: [rule_state, rule, items, has_more, total_count]
       properties:
         rule_state:
           $ref: '#/components/schemas/JoinApprovalRuleState'
@@ -3903,10 +3934,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MajorCodeEvidenceSummary'
+        has_more:
+          type: boolean
+        total_count:
+          type: integer
+          minimum: 0
     AutomaticRuleConfiguration:
       type: object
       additionalProperties: false
-      required: [student_id_length, enrollment_year_offset, enrollment_year_length, major_code_offset, major_code_length, current_year, minimum_samples]
+      required: [student_id_length, enrollment_year_offset, enrollment_year_length, major_code_offset, major_code_length, current_year, minimum_samples, conflict_threshold_percent]
       properties:
         student_id_length:
           type: integer
@@ -3929,6 +3965,9 @@ components:
         minimum_samples:
           type: integer
           minimum: 1
+        conflict_threshold_percent:
+          type: integer
+          const: 50
     MajorCodeEvidenceSample:
       type: object
       additionalProperties: false
@@ -5871,7 +5910,7 @@ components:
     AISettings:
       type: object
       additionalProperties: false
-      required: [provider, base_url, api_key, model, timeout_sec, max_question_chars]
+      required: [provider, base_url, api_key, model, timeout_sec, max_question_chars, thinking_enabled]
       properties:
         provider:
           type: string
@@ -5892,6 +5931,8 @@ components:
           type: integer
           minimum: 1
           maximum: 10000
+        thinking_enabled:
+          type: boolean
     AISettingsPatch:
       type: object
       additionalProperties: false
@@ -5916,6 +5957,8 @@ components:
           type: integer
           minimum: 1
           maximum: 10000
+        thinking_enabled:
+          type: boolean
     QuoteSettings:
       type: object
       additionalProperties: false

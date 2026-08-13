@@ -136,8 +136,10 @@ export const joinRequestsApi = {
     )
   },
 
-  async listEvidence(): Promise<MajorCodeEvidenceIndex> {
-    return unwrap(await api.GET('/join-request-evidence/major-codes'))
+  async listEvidence(query: { page?: number; limit?: number } = {}): Promise<MajorCodeEvidenceIndex> {
+    return unwrap(await api.GET('/join-request-evidence/major-codes', {
+      params: { query: { page: query.page ?? 1, limit: query.limit ?? 20 } },
+    }))
   },
 
   async listEvidenceSamples(query: {

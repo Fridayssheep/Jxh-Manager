@@ -17,9 +17,12 @@ import type {
   MajorCodeEvidenceSample,
 } from '@/api/types'
 import OperationNotice from '@/components/feedback/OperationNotice.vue'
+import CursorPager from '@/components/navigation/CursorPager.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const evidencePageSize = 10
+const samplePageSize = 10
 const evidence = ref<MajorCodeEvidenceIndex | null>(null)
 const roster = ref<AdmissionRosterStatus | null>(null)
 const samples = ref<MajorCodeEvidenceSample[]>([])
@@ -28,7 +31,9 @@ const loading = ref(false)
 const samplesLoading = ref(false)
 const busy = ref(false)
 const samplePage = ref(1)
-const sampleHasMore = ref(false)
+const sampleTotalCount = ref(0)
+const evidencePage = ref(1)
+const evidenceTotalCount = ref(0)
 const fileInput = ref<HTMLInputElement | null>(null)
 const notice = reactive({ message: '', tone: 'success' as 'success' | 'warning' | 'danger' | 'info' })
 const draftMajors = reactive<Record<number, string>>({})
@@ -44,14 +49,16 @@ function failureMessage(reason: unknown, fallback: string): string {
   return details.length ? `${reason.message}：${details.join('；')}` : reason.message
 }
 
-async function load(): Promise<void> {
+async function load(page = evidencePage.value): Promise<void> {
   loading.value = true
   try {
     const [nextEvidence, nextRoster] = await Promise.all([
-      joinRequestsApi.listEvidence(),
+      joinRequestsApi.listEvidence({ page, limit: evidencePageSize }),
       joinRequestsApi.getAdmissionRosterStatus(),
     ])
     evidence.value = nextEvidence
+    evidencePage.value = page
+    evidenceTotalCount.value = nextEvidence.total_count
     roster.value = nextRoster
   } catch (reason) {
     notice.tone = 'danger'
@@ -68,11 +75,11 @@ async function loadSamples(page = 1): Promise<void> {
       enrollmentYear: selectedKey.value?.year,
       majorCode: selectedKey.value?.code,
       page,
-      limit: 50,
+      limit: samplePageSize,
     })
     samples.value = result.items
     samplePage.value = page
-    sampleHasMore.value = result.has_more
+    sampleTotalCount.value = result.total_count
     for (const sample of result.items) draftMajors[sample.sample_id] = sample.major
   } catch (reason) {
     notice.tone = 'danger'
@@ -117,7 +124,7 @@ async function rebuild(): Promise<void> {
     const result = await joinRequestsApi.rebuildEvidence()
     notice.tone = 'success'
     notice.message = `数据重建完成，共有 ${result.sample_count} 条`
-    await Promise.all([load(), loadSamples(samplePage.value)])
+    await Promise.all([load(evidencePage.value), loadSamples(samplePage.value)])
   } catch (reason) {
     notice.tone = 'danger'
     notice.message = failureMessage(reason, '数据重建失败。')
@@ -156,7 +163,7 @@ onMounted(async () => {
       <div>
         <h1>审批规则与证据</h1>
       </div>
-      <button class="icon-command" type="button" title="刷新" :disabled="loading" @click="load">
+      <button class="icon-command" type="button" title="刷新" :disabled="loading" @click="load()">
         <RefreshCw :size="17" :class="{ spin: loading }" aria-hidden="true" />
         <span>刷新</span>
       </button>
@@ -179,7 +186,7 @@ onMounted(async () => {
         <div><dt>学号长度</dt><dd>{{ evidence.rule.student_id_length }} 位数字</dd></div>
         <div><dt>入学年份</dt><dd>第 {{ evidence.rule.enrollment_year_offset + 1 }}–{{ evidence.rule.enrollment_year_offset + evidence.rule.enrollment_year_length }} 位 · {{ evidence.rule.current_year }}</dd></div>
         <div><dt>专业代码</dt><dd>第 {{ evidence.rule.major_code_offset + 1 }}–{{ evidence.rule.major_code_offset + evidence.rule.major_code_length }} 位</dd></div>
-        <div><dt>最低证据</dt><dd>{{ evidence.rule.minimum_samples }} 条有效样本</dd></div>
+        <div><dt>自动拒绝门槛</dt><dd>至少 {{ evidence.rule.minimum_samples }} 条，明确冲突严格超过 {{ evidence.rule.conflict_threshold_percent }}%</dd></div>
       </dl>
     </section>
 
@@ -211,6 +218,13 @@ onMounted(async () => {
             </tbody>
           </table>
         </div>
+        <CursorPager
+          :page-number="evidencePage"
+          :total-pages="Math.ceil(evidenceTotalCount / evidencePageSize)"
+          :total-items="evidenceTotalCount"
+          :busy="loading"
+          @page="load"
+        />
       </div>
 
       <div class="workspace-section roster-section">
@@ -253,11 +267,13 @@ onMounted(async () => {
           </tbody>
         </table>
       </div>
-      <footer class="sample-pager">
-        <button type="button" :disabled="samplesLoading || samplePage <= 1" @click="loadSamples(samplePage - 1)">上一页</button>
-        <span>第 {{ samplePage }} 页</span>
-        <button type="button" :disabled="samplesLoading || !sampleHasMore" @click="loadSamples(samplePage + 1)">下一页</button>
-      </footer>
+      <CursorPager
+        :page-number="samplePage"
+        :total-pages="Math.ceil(sampleTotalCount / samplePageSize)"
+        :total-items="sampleTotalCount"
+        :busy="samplesLoading"
+        @page="loadSamples"
+      />
     </section>
   </main>
 </template>

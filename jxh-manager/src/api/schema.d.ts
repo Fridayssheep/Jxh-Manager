@@ -1458,6 +1458,17 @@ export interface components {
             /** @enum {string} */
             confidence: "high" | "medium" | "low";
             reason: string;
+            assessments?: components["schemas"]["MajorAssessment"][];
+            matching_samples?: number;
+            conflicting_samples?: number;
+            uncertain_samples?: number;
+        };
+        MajorAssessment: {
+            major: string;
+            /** @enum {string} */
+            relation: "match" | "conflict" | "uncertain";
+            /** @enum {string} */
+            confidence: "high" | "medium" | "low";
         };
         RosterAssessment: {
             /** @enum {string} */
@@ -1465,8 +1476,8 @@ export interface components {
             dataset_version?: string;
         };
         AutomaticReview: {
-            /** @constant */
-            rule_version: 2;
+            /** @enum {integer} */
+            rule_version: 2 | 3;
             /** @enum {string} */
             outcome: "passed" | "rejected" | "dependency_pending";
             student_id: components["schemas"]["AutomaticStudentIdCheck"];
@@ -1479,7 +1490,7 @@ export interface components {
         };
         JoinApprovalRuleState: {
             /** @constant */
-            rule_version: 2;
+            rule_version: 3;
             /** @enum {string} */
             status: "building" | "ready" | "failed";
             evidence_version: number;
@@ -1497,6 +1508,8 @@ export interface components {
             rule_state: components["schemas"]["JoinApprovalRuleState"];
             rule: components["schemas"]["AutomaticRuleConfiguration"];
             items: components["schemas"]["MajorCodeEvidenceSummary"][];
+            has_more: boolean;
+            total_count: number;
         };
         AutomaticRuleConfiguration: {
             /** @constant */
@@ -1511,6 +1524,8 @@ export interface components {
             major_code_length: 3;
             current_year: string;
             minimum_samples: number;
+            /** @constant */
+            conflict_threshold_percent: 50;
         };
         MajorCodeEvidenceSample: {
             sample_id: number;
@@ -2286,6 +2301,7 @@ export interface components {
             model: string;
             timeout_sec: number;
             max_question_chars: number;
+            thinking_enabled: boolean;
         };
         AISettingsPatch: {
             /** @enum {string} */
@@ -2295,6 +2311,7 @@ export interface components {
             model?: string;
             timeout_sec?: number;
             max_question_chars?: number;
+            thinking_enabled?: boolean;
         };
         QuoteSettings: {
             base_url: string;
@@ -3532,7 +3549,11 @@ export interface operations {
     };
     listJoinMajorCodeEvidence: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 从 1 开始的页码；大于 1 时不得与 cursor 同时传入 */
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+            };
             header?: never;
             path?: never;
             cookie?: never;

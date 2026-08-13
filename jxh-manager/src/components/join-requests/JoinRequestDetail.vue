@@ -138,7 +138,15 @@ const canAct = computed(
         </div>
         <div v-if="request.automatic_review.judgement" class="judge-result">
           <Bot :size="15" aria-hidden="true" />
-          <div><strong>{{ request.automatic_review.judgement.decision }} · {{ request.automatic_review.judgement.confidence }}</strong><p>{{ request.automatic_review.judgement.reason }}</p></div>
+          <div>
+            <strong>{{ request.automatic_review.judgement.decision }} · {{ request.automatic_review.judgement.confidence }}</strong>
+            <p>{{ request.automatic_review.judgement.reason }}</p>
+            <p v-if="request.automatic_review.judgement.assessments?.length" class="judgement-counts">
+              匹配 {{ request.automatic_review.judgement.matching_samples ?? 0 }} ·
+              冲突 {{ request.automatic_review.judgement.conflicting_samples ?? 0 }} ·
+              不确定 {{ request.automatic_review.judgement.uncertain_samples ?? 0 }}
+            </p>
+          </div>
         </div>
         <p class="review-reason">{{ request.automatic_review.reason }}</p>
       </section>
@@ -463,6 +471,7 @@ blockquote {
 .judge-result p,
 .review-reason { margin: 0; font-size: 11px; }
 .judge-result p { margin-top: 2px; }
+.judge-result .judgement-counts { color: var(--color-text-secondary); font-size: 10px; }
 .review-reason { margin-top: 9px; color: var(--color-text-secondary); }
 
 .policy-switch {
