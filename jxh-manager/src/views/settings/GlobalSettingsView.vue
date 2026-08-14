@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Check, Save } from '@lucide/vue'
+import { Check, MessageCircle, Save } from '@lucide/vue'
 
 import { AdminApiError } from '@/api/client'
 import { settingsApi } from '@/api/settings'
@@ -52,7 +52,11 @@ const changedSettingCount = computed(() => {
       JSON.stringify(draft.value?.features[key as keyof GlobalSettingsDraft['features']]) !==
       JSON.stringify(serverDraft.features[key as keyof GlobalSettingsDraft['features']]),
   ).length
-  return changedFeatures + Number(draft.value.autoRejectReason !== serverDraft.autoRejectReason)
+  return (
+    changedFeatures +
+    Number(draft.value.privateKeywordReplyEnabled !== serverDraft.privateKeywordReplyEnabled) +
+    Number(draft.value.autoRejectReason !== serverDraft.autoRejectReason)
+  )
 })
 
 function acceptResource(value: GlobalSettings): void {
@@ -161,6 +165,27 @@ onMounted(load)
           :disabled="saving || !auth.hasPermission('settings:write')"
         />
 
+        <section class="private-message-setting">
+          <div class="private-message-icon" aria-hidden="true">
+            <MessageCircle :size="18" :stroke-width="1.8" />
+          </div>
+          <div class="private-message-copy">
+            <strong>私聊关键词回复</strong>
+            <span>仅在用户私聊中按知识库关键词回复，不接入 AI 或其他命令</span>
+          </div>
+          <label class="switch-control">
+            <input
+              v-model="draft.privateKeywordReplyEnabled"
+              type="checkbox"
+              data-test="private-keyword-reply"
+              :aria-label="`私聊关键词回复：${draft.privateKeywordReplyEnabled ? '已启用' : '已停用'}`"
+              :disabled="saving || !auth.hasPermission('settings:write')"
+            />
+            <span aria-hidden="true" />
+            <b>{{ draft.privateKeywordReplyEnabled ? '已启用' : '已停用' }}</b>
+          </label>
+        </section>
+
         <section class="join-request-settings">
           <header>
             <div>
@@ -258,6 +283,98 @@ onMounted(load)
 .section-header h2 {
   font-size: 16px;
   line-height: 24px;
+}
+
+.private-message-setting {
+  display: grid;
+  grid-template-columns: 36px minmax(220px, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 76px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.private-message-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  color: var(--color-brand-ink);
+  background: var(--color-brand-surface);
+  border-radius: var(--radius-control);
+}
+
+.private-message-copy {
+  display: grid;
+  min-width: 0;
+}
+
+.private-message-copy strong {
+  font-size: 14px;
+}
+
+.private-message-copy span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.switch-control {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px auto;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.switch-control input {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  cursor: inherit;
+  opacity: 0;
+}
+
+.switch-control > span {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  background: var(--color-border-strong);
+  border-radius: 10px;
+}
+
+.switch-control > span::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  content: '';
+  background: var(--color-surface);
+  border-radius: 50%;
+  transition: transform var(--duration-fast) ease;
+}
+
+.switch-control input:checked + span {
+  background: var(--color-brand-action);
+}
+
+.switch-control input:checked + span::after {
+  transform: translateX(16px);
+}
+
+.switch-control input:focus-visible + span {
+  box-shadow: var(--focus-ring);
+}
+
+.switch-control b {
+  min-width: 42px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .join-request-settings {
@@ -398,6 +515,15 @@ onMounted(load)
 
   .save-button {
     justify-content: center;
+  }
+
+  .private-message-setting {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+
+  .private-message-setting .switch-control {
+    grid-column: 2;
+    justify-self: stretch;
   }
 }
 </style>

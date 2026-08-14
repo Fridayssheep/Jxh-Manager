@@ -2,6 +2,19 @@
 
 本文件记录 Jxh Manager 前端的版本变化。
 
+## [v0.4-beta] - 2026-08-14
+
+变更范围：[v0.3.5-beta...v0.4-beta](https://github.com/Fridaysheep/Jxh-Manager/compare/v0.3.5-beta...v0.4-beta)
+
+### 新增
+
+- 在全局设置中新增“私聊关键词回复”开关，可独立控制是否对用户私聊触发知识库关键词回复。
+
+### 变更
+
+- 扩展全局设置管理 API，增加私聊设置字段，并同步更新 OpenAPI 文档和 TypeScript 类型定义。
+- 在全局设置页面展示私聊关键词回复状态，并将该设置纳入变更计数和保存流程。
+
 ## [v0.3-beta] - 2026-08-08
 
 变更范围：[v0.2-beta...v0.3-beta](https://github.com/Fridayssheep/Jxh-Manager/compare/v0.2-beta...v0.3-beta)
@@ -29,3 +42,4 @@
 - 移除仓库中的 Vitest、Playwright 测试文件及测试配置。
 
 [v0.3-beta]: https://github.com/Fridayssheep/Jxh-Manager/releases/tag/v0.3-beta
+[v0.4-beta]: https://github.com/Fridayssheep/Jxh-Manager/releases/tag/v0.4-beta

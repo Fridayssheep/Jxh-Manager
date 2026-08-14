@@ -3290,12 +3290,14 @@ components:
     GlobalSettings:
       type: object
       additionalProperties: false
-      required: [features, join_requests, version, updated_at, updated_by]
+      required: [features, join_requests, private_messages, version, updated_at, updated_by]
       properties:
         features:
           $ref: '#/components/schemas/FeatureSettings'
         join_requests:
           $ref: '#/components/schemas/JoinRequestGlobalSettings'
+        private_messages:
+          $ref: '#/components/schemas/PrivateMessageGlobalSettings'
         version:
           type: integer
           minimum: 1
@@ -3314,6 +3316,8 @@ components:
           $ref: '#/components/schemas/FeatureSettingsPatch'
         join_requests:
           $ref: '#/components/schemas/JoinRequestGlobalSettings'
+        private_messages:
+          $ref: '#/components/schemas/PrivateMessageGlobalSettings'
     JoinRequestGlobalSettings:
       type: object
       additionalProperties: false
@@ -3323,6 +3327,14 @@ components:
           type: string
           minLength: 1
           maxLength: 500
+    PrivateMessageGlobalSettings:
+      type: object
+      additionalProperties: false
+      required: [keyword_reply_enabled]
+      properties:
+        keyword_reply_enabled:
+          type: boolean
+          description: 是否在用户私聊中启用知识库关键词回复；不影响群聊功能。
     BasicFeatureOverride:
       type: object
       additionalProperties: false

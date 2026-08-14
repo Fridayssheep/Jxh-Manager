@@ -19,6 +19,7 @@ export type FeatureSettingsDraft = Record<FeatureKey, FeatureDraftItem>
 
 export type GlobalSettingsDraft = {
   features: FeatureSettingsDraft
+  privateKeywordReplyEnabled: boolean
   autoRejectReason: string
 }
 
@@ -58,6 +59,7 @@ export function cloneGlobalDraft(settings: FeatureSettings): FeatureSettingsDraf
 export function cloneGlobalSettingsDraft(settings: GlobalSettings): GlobalSettingsDraft {
   return {
     features: cloneGlobalDraft(settings.features),
+    privateKeywordReplyEnabled: settings.private_messages.keyword_reply_enabled,
     autoRejectReason: settings.join_requests.auto_reject_reason,
   }
 }
@@ -96,6 +98,7 @@ export function toGlobalSettingsPatch(draft: GlobalSettingsDraft): GlobalSetting
       },
       custom_commands: { enabled: draft.features.custom_commands.mode === 'enabled' },
     },
+    private_messages: { keyword_reply_enabled: draft.privateKeywordReplyEnabled },
     join_requests: { auto_reject_reason: draft.autoRejectReason.trim() },
   }
 }

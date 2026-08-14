@@ -1263,6 +1263,7 @@ export interface components {
         GlobalSettings: {
             features: components["schemas"]["FeatureSettings"];
             join_requests: components["schemas"]["JoinRequestGlobalSettings"];
+            private_messages: components["schemas"]["PrivateMessageGlobalSettings"];
             version: number;
             updated_at: components["schemas"]["Timestamp"];
             updated_by: components["schemas"]["AuditActor"] | null;
@@ -1270,9 +1271,14 @@ export interface components {
         GlobalSettingsPatch: {
             features?: components["schemas"]["FeatureSettingsPatch"];
             join_requests?: components["schemas"]["JoinRequestGlobalSettings"];
+            private_messages?: components["schemas"]["PrivateMessageGlobalSettings"];
         };
         JoinRequestGlobalSettings: {
             auto_reject_reason: string;
+        };
+        PrivateMessageGlobalSettings: {
+            /** @description 是否在用户私聊中启用知识库关键词回复；不影响群聊功能。 */
+            keyword_reply_enabled: boolean;
         };
         BasicFeatureOverride: {
             enabled: boolean;
