@@ -298,7 +298,7 @@ paths:
     patch:
       tags: [Users]
       summary: 修改管理账号
-      description: 仅超级管理员可以调用；不能禁用或降级最后一个有效超级管理员。
+      description: 仅超级管理员可以调用；不能修改部署管理员账号，也不能禁用或降级最后一个有效超级管理员。
       operationId: updateAdminUser
       x-stage: phase_1
       x-status: implemented
@@ -338,7 +338,7 @@ paths:
     post:
       tags: [Users]
       summary: 重置管理账号密码
-      description: 仅超级管理员可以调用。成功后目标账号的全部会话被撤销。
+      description: 仅超级管理员可以调用；部署管理员只能通过自助改密接口修改自己的密码。成功后普通目标账号的全部会话被撤销。
       operationId: resetAdminUserPassword
       x-stage: phase_1
       x-status: implemented
@@ -379,7 +379,7 @@ paths:
     post:
       tags: [Sessions]
       summary: 撤销指定账号的全部会话
-      description: 仅超级管理员可以调用。
+      description: 仅超级管理员可以调用；不能撤销部署管理员的会话。
       operationId: revokeAdminUserSessions
       x-stage: phase_1
       x-status: implemented
@@ -445,7 +445,7 @@ paths:
     post:
       tags: [Sessions]
       summary: 撤销指定管理端会话
-      description: 仅超级管理员可以调用。
+      description: 仅超级管理员可以调用；目标会话属于部署管理员时拒绝操作。
       operationId: revokeAdminSession
       x-stage: phase_1
       x-status: implemented
@@ -1244,7 +1244,7 @@ paths:
                 file:
                   type: string
                   format: binary
-                  description: CSV 或 XLSX；表头至少包含“学号”或 student_id。
+                  description: CSV 或 XLSX；表头必须包含学号、姓名和专业，每条记录的三个字段都必须有效。
       responses:
         '200':
           description: 已启用的新名单版本
@@ -3861,6 +3861,10 @@ components:
         status:
           type: string
           enum: [not_configured, matched, not_found, major_mismatch, unavailable]
+        name_status:
+          type: string
+          description: v4 自动审核的名单姓名校验状态；旧版审核记录中可能不存在。
+          enum: [not_checked, matched, mismatch, missing]
         dataset_version:
           type: string
     AutomaticReview:
@@ -3870,7 +3874,7 @@ components:
       properties:
         rule_version:
           type: integer
-          enum: [2, 3]
+          enum: [2, 3, 4]
         outcome:
           type: string
           enum: [passed, rejected, dependency_pending]
@@ -3897,7 +3901,7 @@ components:
       properties:
         rule_version:
           type: integer
-          const: 3
+          const: 4
         status:
           type: string
           enum: [building, ready, failed]

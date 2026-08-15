@@ -139,7 +139,7 @@ export interface paths {
         head?: never;
         /**
          * 修改管理账号
-         * @description 仅超级管理员可以调用；不能禁用或降级最后一个有效超级管理员。
+         * @description 仅超级管理员可以调用；不能修改部署管理员账号，也不能禁用或降级最后一个有效超级管理员。
          */
         patch: operations["updateAdminUser"];
         trace?: never;
@@ -157,7 +157,7 @@ export interface paths {
         put?: never;
         /**
          * 重置管理账号密码
-         * @description 仅超级管理员可以调用。成功后目标账号的全部会话被撤销。
+         * @description 仅超级管理员可以调用；部署管理员只能通过自助改密接口修改自己的密码。成功后普通目标账号的全部会话被撤销。
          */
         post: operations["resetAdminUserPassword"];
         delete?: never;
@@ -179,7 +179,7 @@ export interface paths {
         put?: never;
         /**
          * 撤销指定账号的全部会话
-         * @description 仅超级管理员可以调用。
+         * @description 仅超级管理员可以调用；不能撤销部署管理员的会话。
          */
         post: operations["revokeAdminUserSessions"];
         delete?: never;
@@ -221,7 +221,7 @@ export interface paths {
         put?: never;
         /**
          * 撤销指定管理端会话
-         * @description 仅超级管理员可以调用。
+         * @description 仅超级管理员可以调用；目标会话属于部署管理员时拒绝操作。
          */
         post: operations["revokeAdminSession"];
         delete?: never;
@@ -1479,11 +1479,16 @@ export interface components {
         RosterAssessment: {
             /** @enum {string} */
             status: "not_configured" | "matched" | "not_found" | "major_mismatch" | "unavailable";
+            /**
+             * @description v4 自动审核的名单姓名校验状态；旧版审核记录中可能不存在。
+             * @enum {string}
+             */
+            name_status?: "not_checked" | "matched" | "mismatch" | "missing";
             dataset_version?: string;
         };
         AutomaticReview: {
             /** @enum {integer} */
-            rule_version: 2 | 3;
+            rule_version: 2 | 3 | 4;
             /** @enum {string} */
             outcome: "passed" | "rejected" | "dependency_pending";
             student_id: components["schemas"]["AutomaticStudentIdCheck"];
@@ -1496,7 +1501,7 @@ export interface components {
         };
         JoinApprovalRuleState: {
             /** @constant */
-            rule_version: 3;
+            rule_version: 4;
             /** @enum {string} */
             status: "building" | "ready" | "failed";
             evidence_version: number;
@@ -3707,7 +3712,7 @@ export interface operations {
                 "multipart/form-data": {
                     /**
                      * Format: binary
-                     * @description CSV 或 XLSX；表头至少包含“学号”或 student_id。
+                     * @description CSV 或 XLSX；表头必须包含学号、姓名和专业，每条记录的三个字段都必须有效。
                      */
                     file: string;
                 };

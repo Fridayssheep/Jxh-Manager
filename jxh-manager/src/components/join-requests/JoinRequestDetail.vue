@@ -52,6 +52,21 @@ const aiLabels = {
   skipped: '未解析',
 }
 
+const rosterStatusLabels = {
+  not_configured: '未配置',
+  matched: '学号已命中',
+  not_found: '学号未命中',
+  major_mismatch: '专业不一致',
+  unavailable: '名单不可用',
+}
+
+const rosterNameStatusLabels = {
+  not_checked: '未校验',
+  matched: '一致',
+  mismatch: '不一致',
+  missing: '名单缺少姓名',
+}
+
 const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
   month: '2-digit',
   day: '2-digit',
@@ -133,7 +148,8 @@ const canAct = computed(
           <div><span>纯数字</span><strong>{{ request.automatic_review.student_id.numeric ? '通过' : '失败' }}</strong></div>
           <div><span>入学年份</span><strong>{{ request.automatic_review.student_id.enrollment_year || '—' }} / {{ request.automatic_review.student_id.expected_year }}</strong></div>
           <div><span>专业代码</span><strong class="mono">{{ request.automatic_review.student_id.major_code || '—' }}</strong></div>
-          <div><span>录取名单</span><strong>{{ request.automatic_review.roster.status }}</strong></div>
+          <div><span>名单学号</span><strong>{{ rosterStatusLabels[request.automatic_review.roster.status] ?? request.automatic_review.roster.status }}</strong></div>
+          <div><span>名单姓名</span><strong>{{ request.automatic_review.roster.name_status ? (rosterNameStatusLabels[request.automatic_review.roster.name_status] ?? request.automatic_review.roster.name_status) : '旧版未校验' }}</strong></div>
           <div><span>证据样本</span><strong>{{ request.automatic_review.evidence?.total_samples ?? 0 }} 条</strong></div>
         </div>
         <div v-if="request.automatic_review.judgement" class="judge-result">
