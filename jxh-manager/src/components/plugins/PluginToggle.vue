@@ -90,5 +90,6 @@ function onChange(event: Event): void {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 </style>
