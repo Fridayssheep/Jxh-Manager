@@ -65,7 +65,7 @@ const { pageSize, setPageSize, pageSizeStyle, pageSizeOptions } = usePageSize(10
 const totalPages = computed(() => pageCount(totalCount.value, pageSize.value))
 const { indicatorStyle, updateIndicator } = useSlidingIndicator({
   container: requestList,
-  target: () => activeId.value ? requestRows.get(activeId.value) ?? null : null,
+  target: () => (activeId.value ? (requestRows.get(activeId.value) ?? null) : null),
 })
 
 const dialog = reactive<{
@@ -88,8 +88,7 @@ const filters = reactive<{
   sort: 'requested_at_desc' | 'requested_at_asc'
 }>({
   groupId: typeof route.query.group_id === 'string' ? route.query.group_id : '',
-  decisionStatus:
-    typeof initialDecisionStatus === 'string' ? initialDecisionStatus : 'pending',
+  decisionStatus: typeof initialDecisionStatus === 'string' ? initialDecisionStatus : 'pending',
   observedStatus: '',
   aiParseStatus: '',
   source: '',
@@ -154,13 +153,21 @@ const selectionGroupId = computed(() => selectedItems.value[0]?.group.group_id ?
 const selectionGroupName = computed(() => selectedItems.value[0]?.group.name ?? '')
 const dialogCount = computed(() => (dialog.scope === 'bulk' ? selectedItems.value.length : 1))
 const dialogGroupName = computed(() =>
-  dialog.scope === 'bulk' ? selectionGroupName.value : detail.value?.group.name ?? '',
+  dialog.scope === 'bulk' ? selectionGroupName.value : (detail.value?.group.name ?? ''),
 )
 
-function setDecisionStatus(value: string): void { filters.decisionStatus = value }
-function setObservedStatus(value: string): void { filters.observedStatus = value }
-function setAiParseStatus(value: string): void { filters.aiParseStatus = value }
-function setSource(value: string): void { filters.source = value }
+function setDecisionStatus(value: string): void {
+  filters.decisionStatus = value
+}
+function setObservedStatus(value: string): void {
+  filters.observedStatus = value
+}
+function setAiParseStatus(value: string): void {
+  filters.aiParseStatus = value
+}
+function setSource(value: string): void {
+  filters.source = value
+}
 function setSort(value: string): void {
   filters.sort = value as typeof filters.sort
 }
@@ -275,11 +282,7 @@ async function loadOptionalPolicy(groupId: string): Promise<JoinRequestPolicy | 
   try {
     return await joinRequestsApi.getPolicy(groupId)
   } catch (reason) {
-    if (
-      reason instanceof AdminApiError &&
-      reason.status === 404 &&
-      reason.code === 'not_found'
-    ) {
+    if (reason instanceof AdminApiError && reason.status === 404 && reason.code === 'not_found') {
       return null
     }
     throw reason
@@ -311,7 +314,8 @@ async function loadRequestDetail(
   } catch (reason) {
     if (sequence === detailRequestSequence && activeId.value === requestId) {
       operationTone.value = 'danger'
-      operationResult.value = reason instanceof AdminApiError ? reason.message : '申请详情读取失败。'
+      operationResult.value =
+        reason instanceof AdminApiError ? reason.message : '申请详情读取失败。'
     }
   } finally {
     if (sequence === detailRequestSequence && activeId.value === requestId) {
@@ -338,8 +342,8 @@ function setSelected(item: JoinRequestSummary, checked: boolean): void {
 function selectionDisabled(item: JoinRequestSummary): boolean {
   return Boolean(
     !selectedIds.value.has(item.request_id) &&
-      (selectedIds.value.size >= 20 ||
-        (selectionGroupId.value && selectionGroupId.value !== item.group.group_id)),
+    (selectedIds.value.size >= 20 ||
+      (selectionGroupId.value && selectionGroupId.value !== item.group.group_id)),
   )
 }
 
@@ -426,7 +430,10 @@ async function retrySelected(): Promise<void> {
     showBulkRetryResult(result)
     selectedIds.value = new Set()
     const currentId = activeId.value
-    if (currentId && result.items.some((item) => item.request_id === currentId && item.outcome === 'queued')) {
+    if (
+      currentId &&
+      result.items.some((item) => item.request_id === currentId && item.outcome === 'queued')
+    ) {
       await loadRequestDetail(currentId, groupId, { reloadPolicy: false })
     }
   } catch (reason) {
@@ -509,7 +516,8 @@ async function updatePolicy(patch: JoinRequestPolicyPatch): Promise<void> {
       operationResult.value = `${automaticRejection ? '自动拒绝' : '自动批准'}策略已${enabled ? '启用' : '停用'}。`
     }
   } catch (reason) {
-    operationTone.value = reason instanceof AdminApiError && reason.status === 409 ? 'warning' : 'danger'
+    operationTone.value =
+      reason instanceof AdminApiError && reason.status === 409 ? 'warning' : 'danger'
     operationResult.value =
       reason instanceof AdminApiError && reason.status === 409
         ? '自动处理策略已被其他管理员修改，请重新打开申请详情。'
@@ -521,11 +529,7 @@ async function updatePolicy(patch: JoinRequestPolicyPatch): Promise<void> {
   }
 }
 
-watch(
-  [activeId, queueRevision],
-  () => void updateIndicator(),
-  { flush: 'post' },
-)
+watch([activeId, queueRevision], () => void updateIndicator(), { flush: 'post' })
 
 onMounted(() => load())
 onBeforeUnmount(() => {
@@ -550,7 +554,12 @@ onBeforeUnmount(() => {
           :disabled="loading"
           @update:model-value="changePageSize"
         />
-        <button class="refresh-button" type="button" :disabled="loading" @click="refreshCurrentPage">
+        <button
+          class="refresh-button"
+          type="button"
+          :disabled="loading"
+          @click="refreshCurrentPage"
+        >
           <RefreshCw :size="16" :class="{ spin: loading }" aria-hidden="true" />刷新队列
         </button>
       </div>
@@ -568,23 +577,58 @@ onBeforeUnmount(() => {
       </label>
       <label>
         <span class="sr-only">决策状态</span>
-        <AppSelect :model-value="filters.decisionStatus" :options="decisionOptions" accessible-name="决策状态" name="decision_status" data-test="join-decision-status" @update:model-value="setDecisionStatus" />
+        <AppSelect
+          :model-value="filters.decisionStatus"
+          :options="decisionOptions"
+          accessible-name="决策状态"
+          name="decision_status"
+          data-test="join-decision-status"
+          @update:model-value="setDecisionStatus"
+        />
       </label>
       <label>
         <span class="sr-only">观察状态</span>
-        <AppSelect :model-value="filters.observedStatus" :options="observedOptions" accessible-name="观察状态" name="observed_status" data-test="join-observed-status" @update:model-value="setObservedStatus" />
+        <AppSelect
+          :model-value="filters.observedStatus"
+          :options="observedOptions"
+          accessible-name="观察状态"
+          name="observed_status"
+          data-test="join-observed-status"
+          @update:model-value="setObservedStatus"
+        />
       </label>
       <label>
         <span class="sr-only">AI 解析状态</span>
-        <AppSelect :model-value="filters.aiParseStatus" :options="aiStatusOptions" accessible-name="AI 解析状态" name="ai_parse_status" data-test="join-ai-status" @update:model-value="setAiParseStatus" />
+        <AppSelect
+          :model-value="filters.aiParseStatus"
+          :options="aiStatusOptions"
+          accessible-name="AI 解析状态"
+          name="ai_parse_status"
+          data-test="join-ai-status"
+          @update:model-value="setAiParseStatus"
+        />
       </label>
       <label class="source-filter">
         <span class="sr-only">采集来源</span>
-        <AppSelect :model-value="filters.source" :options="sourceOptions" accessible-name="采集来源" name="source" data-test="join-source" @update:model-value="setSource" />
+        <AppSelect
+          :model-value="filters.source"
+          :options="sourceOptions"
+          accessible-name="采集来源"
+          name="source"
+          data-test="join-source"
+          @update:model-value="setSource"
+        />
       </label>
       <label class="sort-filter">
         <span class="sr-only">申请排序</span>
-        <AppSelect :model-value="filters.sort" :options="sortOptions" accessible-name="申请排序" name="sort" data-test="join-sort" @update:model-value="setSort" />
+        <AppSelect
+          :model-value="filters.sort"
+          :options="sortOptions"
+          accessible-name="申请排序"
+          name="sort"
+          data-test="join-sort"
+          @update:model-value="setSort"
+        />
       </label>
       <label class="date-field">
         <span>从</span><input v-model="filters.requestedFrom" type="date" name="requested_from" />
@@ -596,12 +640,23 @@ onBeforeUnmount(() => {
         <input v-model="filters.overdue" type="checkbox" />只看逾期
       </label>
       <button class="filter-submit" type="submit">应用筛选</button>
-      <button class="filter-reset" type="button" title="清除筛选" aria-label="清除筛选" @click="resetFilters">
+      <button
+        class="filter-reset"
+        type="button"
+        title="清除筛选"
+        aria-label="清除筛选"
+        @click="resetFilters"
+      >
         <FilterX :size="16" aria-hidden="true" />
       </button>
     </form>
 
-    <OperationNotice :message="operationResult ?? ''" :tone="operationTone" :revision="operationResult" @close="operationResult = null" />
+    <OperationNotice
+      :message="operationResult ?? ''"
+      :tone="operationTone"
+      :revision="operationResult"
+      @close="operationResult = null"
+    />
 
     <div v-if="selectedItems.length" class="bulk-bar">
       <span>已选 {{ selectedItems.length }} 条 · {{ selectionGroupName }}</span>
@@ -612,15 +667,29 @@ onBeforeUnmount(() => {
         data-test="bulk-retry"
         class="bulk-retry"
         type="button"
-        :disabled="retryBusy"
+        :disabled="retryBusy || decisionBusy"
         @click="retrySelected"
       >
-        <RotateCcw :size="16" aria-hidden="true" />批量重试{{ selectedRetryable.length !== selectedItems.length ? `（${selectedRetryable.length}）` : '' }}
+        <RotateCcw :size="16" aria-hidden="true" />批量重试{{
+          selectedRetryable.length !== selectedItems.length ? `（${selectedRetryable.length}）` : ''
+        }}
       </button>
-      <button data-test="bulk-reject" class="bulk-reject" type="button" @click="openDecision('reject', 'bulk')">
+      <button
+        data-test="bulk-reject"
+        class="bulk-reject"
+        type="button"
+        :disabled="retryBusy || decisionBusy"
+        @click="openDecision('reject', 'bulk')"
+      >
         <XCircle :size="16" aria-hidden="true" />批量拒绝
       </button>
-      <button data-test="bulk-approve" class="bulk-approve" type="button" @click="openDecision('approve', 'bulk')">
+      <button
+        data-test="bulk-approve"
+        class="bulk-approve"
+        type="button"
+        :disabled="retryBusy || decisionBusy"
+        @click="openDecision('approve', 'bulk')"
+      >
         <CheckCircle2 :size="16" aria-hidden="true" />批量批准
       </button>
     </div>
@@ -655,7 +724,12 @@ onBeforeUnmount(() => {
               description="调整筛选条件，或等待新的入群申请。"
             />
 
-            <div v-if="items.length" ref="requestList" class="request-list" aria-label="入群申请列表">
+            <div
+              v-if="items.length"
+              ref="requestList"
+              class="request-list"
+              aria-label="入群申请列表"
+            >
               <span
                 data-test="request-row-highlight"
                 class="request-row-highlight"
@@ -672,7 +746,11 @@ onBeforeUnmount(() => {
                 @click="openRequest(item)"
                 @keydown.enter="openRequest(item)"
               >
-                <label v-if="auth.hasPermission('join_requests:decide')" class="row-select" @click.stop>
+                <label
+                  v-if="auth.hasPermission('join_requests:decide')"
+                  class="row-select"
+                  @click.stop
+                >
                   <input
                     type="checkbox"
                     :data-test="`select-${item.request_id}`"
@@ -693,7 +771,9 @@ onBeforeUnmount(() => {
                   <p>{{ item.verification_message || '未填写验证消息' }}</p>
                   <footer>
                     <span>{{ item.group.name }}</span>
-                    <span :class="['ai-label', `ai-label--${item.ai_parse.status}`]">{{ aiLabels[item.ai_parse.status] ?? item.ai_parse.status }}</span>
+                    <span :class="['ai-label', `ai-label--${item.ai_parse.status}`]">{{
+                      aiLabels[item.ai_parse.status] ?? item.ai_parse.status
+                    }}</span>
                     <span
                       v-if="item.decision_status === 'pending' && item.retry.review_paused"
                       class="retry-label retry-label--paused"
@@ -707,8 +787,12 @@ onBeforeUnmount(() => {
                       class="retry-label"
                       >等待自动重试</span
                     >
-                    <span v-if="item.overdue" class="overdue-label"><Clock3 :size="12" aria-hidden="true" />逾期</span>
-                    <time class="mono">{{ timeFormatter.format(new Date(item.requested_at)) }}</time>
+                    <span v-if="item.overdue" class="overdue-label"
+                      ><Clock3 :size="12" aria-hidden="true" />逾期</span
+                    >
+                    <time class="mono">{{
+                      timeFormatter.format(new Date(item.requested_at))
+                    }}</time>
                   </footer>
                 </div>
                 <ChevronRight :size="17" aria-hidden="true" />
@@ -725,7 +809,11 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <div v-smooth-resize v-rise-on-change="`${activeId ?? ''}:${detail?.version ?? ''}`" class="request-detail-motion">
+      <div
+        v-smooth-resize
+        v-rise-on-change="`${activeId ?? ''}:${detail?.version ?? ''}`"
+        class="request-detail-motion"
+      >
         <JoinRequestDetail
           :request="detail"
           :decisions="decisions"
@@ -733,6 +821,7 @@ onBeforeUnmount(() => {
           :loading="detailLoading"
           :policy-busy="policyBusy"
           :retry-busy="retryBusy"
+          :decision-busy="decisionBusy"
           :can-decide="auth.hasPermission('join_requests:decide')"
           :can-manage-policy="auth.hasPermission('join_policies:write')"
           @approve="openDecision('approve', 'single')"
@@ -910,10 +999,22 @@ onBeforeUnmount(() => {
   border: 0;
 }
 
-.operation-result--success { color: var(--color-success); background: var(--color-success-surface); }
-.operation-result--danger { color: var(--color-danger); background: var(--color-danger-surface); }
-.operation-result--warning { color: var(--color-warning); background: var(--color-warning-surface); }
-.operation-result--unknown { color: var(--color-unknown); background: var(--color-unknown-surface); }
+.operation-result--success {
+  color: var(--color-success);
+  background: var(--color-success-surface);
+}
+.operation-result--danger {
+  color: var(--color-danger);
+  background: var(--color-danger-surface);
+}
+.operation-result--warning {
+  color: var(--color-warning);
+  background: var(--color-warning-surface);
+}
+.operation-result--unknown {
+  color: var(--color-unknown);
+  background: var(--color-unknown-surface);
+}
 
 .bulk-bar {
   min-height: 48px;
@@ -945,9 +1046,19 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-control);
 }
 
-.bulk-bar .bulk-retry { color: var(--color-brand-action); border-color: var(--color-brand-border); }
-.bulk-bar .bulk-reject { color: var(--color-danger); border-color: var(--color-danger); }
-.bulk-bar .bulk-approve { color: white; background: var(--color-success); border-color: var(--color-success); }
+.bulk-bar .bulk-retry {
+  color: var(--color-brand-action);
+  border-color: var(--color-brand-border);
+}
+.bulk-bar .bulk-reject {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+.bulk-bar .bulk-approve {
+  color: white;
+  background: var(--color-success);
+  border-color: var(--color-success);
+}
 
 .bulk-bar button:disabled {
   opacity: 0.56;
@@ -1109,9 +1220,18 @@ onBeforeUnmount(() => {
 }
 
 .status-badge--pending,
-.status-badge--processing { color: var(--color-warning); background: var(--color-warning-surface); }
-.status-badge--approved { color: var(--color-success); background: var(--color-success-surface); }
-.status-badge--rejected { color: var(--color-danger); background: var(--color-danger-surface); }
+.status-badge--processing {
+  color: var(--color-warning);
+  background: var(--color-warning-surface);
+}
+.status-badge--approved {
+  color: var(--color-success);
+  background: var(--color-success-surface);
+}
+.status-badge--rejected {
+  color: var(--color-danger);
+  background: var(--color-danger-surface);
+}
 
 .request-row p {
   display: -webkit-box;
@@ -1135,8 +1255,14 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.ai-label--succeeded { color: var(--color-success); background: var(--color-success-surface); }
-.ai-label--failed { color: var(--color-danger); background: var(--color-danger-surface); }
+.ai-label--succeeded {
+  color: var(--color-success);
+  background: var(--color-success-surface);
+}
+.ai-label--failed {
+  color: var(--color-danger);
+  background: var(--color-danger-surface);
+}
 
 .overdue-label {
   display: flex;
@@ -1155,7 +1281,11 @@ onBeforeUnmount(() => {
   animation: spin 700ms linear infinite;
 }
 
-@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 @media (max-width: 1280px) {
   .filter-bar {
@@ -1261,6 +1391,8 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .request-row-highlight { transition-duration: 0.01ms; }
+  .request-row-highlight {
+    transition-duration: 0.01ms;
+  }
 }
 </style>

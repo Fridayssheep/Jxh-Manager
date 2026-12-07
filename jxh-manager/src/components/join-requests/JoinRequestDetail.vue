@@ -27,6 +27,7 @@ const props = defineProps<{
   loading: boolean
   policyBusy?: boolean
   retryBusy?: boolean
+  decisionBusy?: boolean
   canDecide: boolean
   canManagePolicy: boolean
 }>()
@@ -79,7 +80,11 @@ const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
 })
 
 const canAct = computed(
-  () => props.canDecide && props.request?.decision_status === 'pending',
+  () =>
+    props.canDecide &&
+    props.request?.decision_status === 'pending' &&
+    !props.retryBusy &&
+    !props.decisionBusy,
 )
 
 const retryVisible = computed(() => {
@@ -127,11 +132,7 @@ function changeRetryMax(event: Event): void {
 
 <template>
   <aside class="request-detail" aria-label="申请详情">
-    <ResourceState
-      v-if="loading"
-      state="loading"
-      title="正在读取申请详情"
-    />
+    <ResourceState v-if="loading" state="loading" title="正在读取申请详情" />
     <div v-else-if="!request" class="detail-placeholder">
       <UserRound :size="24" aria-hidden="true" />
       <strong>选择一条申请查看详情</strong>
@@ -160,31 +161,56 @@ function changeRetryMax(event: Event): void {
 
       <section class="detail-section ai-section">
         <header>
-          <div class="section-title"><Bot :size="17" aria-hidden="true" /><h3>AI 提取信息</h3></div>
+          <div class="section-title">
+            <Bot :size="17" aria-hidden="true" />
+            <h3>AI 提取信息</h3>
+          </div>
           <span :class="['ai-status', `ai-status--${request.ai_parse.status}`]">
             {{ aiLabels[request.ai_parse.status] ?? request.ai_parse.status }}
           </span>
         </header>
         <div v-if="request.ai_parse.fields" class="ai-fields">
-          <div><span>学号</span><strong class="mono">{{ request.ai_parse.fields.student_id || '未提取' }}</strong></div>
-          <div><span>姓名</span><strong>{{ request.ai_parse.fields.name || '未提取' }}</strong></div>
-          <div><span>专业</span><strong>{{ request.ai_parse.fields.major || '未提取' }}</strong></div>
+          <div>
+            <span>学号</span
+            ><strong class="mono">{{ request.ai_parse.fields.student_id || '未提取' }}</strong>
+          </div>
+          <div>
+            <span>姓名</span><strong>{{ request.ai_parse.fields.name || '未提取' }}</strong>
+          </div>
+          <div>
+            <span>专业</span><strong>{{ request.ai_parse.fields.major || '未提取' }}</strong>
+          </div>
         </div>
         <div
           v-if="request.ai_parse.fields"
-          :class="['validation-state', request.ai_parse.fields.valid ? 'validation-state--valid' : 'validation-state--invalid']"
+          :class="[
+            'validation-state',
+            request.ai_parse.fields.valid ? 'validation-state--valid' : 'validation-state--invalid',
+          ]"
         >
           <CheckCircle2 v-if="request.ai_parse.fields.valid" :size="16" aria-hidden="true" />
           <AlertTriangle v-else :size="16" aria-hidden="true" />
-          <span>{{ request.ai_parse.fields.valid ? '字段完整且格式有效' : request.ai_parse.fields.validation_errors.join('；') }}</span>
+          <span>{{
+            request.ai_parse.fields.valid
+              ? '字段完整且格式有效'
+              : request.ai_parse.fields.validation_errors.join('；')
+          }}</span>
         </div>
         <p v-else class="ai-empty">当前没有可展示的结构化字段。</p>
       </section>
 
       <section v-if="retryVisible" class="detail-section retry-section">
         <header>
-          <div class="section-title"><RotateCcw :size="17" aria-hidden="true" /><h3>AI 自动重试</h3></div>
-          <span :class="['retry-state', request.retry.review_paused ? 'retry-state--paused' : 'retry-state--waiting']">
+          <div class="section-title">
+            <RotateCcw :size="17" aria-hidden="true" />
+            <h3>AI 自动重试</h3>
+          </div>
+          <span
+            :class="[
+              'retry-state',
+              request.retry.review_paused ? 'retry-state--paused' : 'retry-state--waiting',
+            ]"
+          >
             {{ retryStateLabel }}
           </span>
         </header>
@@ -192,9 +218,7 @@ function changeRetryMax(event: Event): void {
           <p v-if="request.ai_parse.status === 'failed'">
             AI 解析失败，已自动重试 {{ request.retry.ai_parse_retries }} 次{{ retryLimitText }}。
           </p>
-          <p v-if="parseRetryExhausted">
-            解析自动重试已用尽或未开启，等待人工处理或手动重试。
-          </p>
+          <p v-if="parseRetryExhausted">解析自动重试已用尽或未开启，等待人工处理或手动重试。</p>
           <p v-if="request.retry.ai_parse_retry_after">
             解析重试计划：{{ timeFormatter.format(new Date(request.retry.ai_parse_retry_after)) }}
           </p>
@@ -213,7 +237,7 @@ function changeRetryMax(event: Event): void {
           data-test="retry-request"
           class="retry-button"
           type="button"
-          :disabled="retryBusy"
+          :disabled="retryBusy || decisionBusy"
           @click="emit('retry')"
         >
           <RotateCcw :size="16" aria-hidden="true" />{{ retryBusy ? '正在重试' : '立即重试' }}
@@ -222,29 +246,81 @@ function changeRetryMax(event: Event): void {
 
       <section v-if="request.automatic_review" class="detail-section review-section">
         <header>
-          <div class="section-title"><ShieldCheck :size="17" aria-hidden="true" /><h3>自动审核 v{{ request.automatic_review.rule_version }}</h3></div>
+          <div class="section-title">
+            <ShieldCheck :size="17" aria-hidden="true" />
+            <h3>自动审核 v{{ request.automatic_review.rule_version }}</h3>
+          </div>
           <span :class="['review-outcome', `review-outcome--${request.automatic_review.outcome}`]">
-            {{ request.automatic_review.outcome === 'passed' ? '校验通过' : request.automatic_review.outcome === 'rejected' ? '未通过' : '等待依赖' }}
+            {{
+              request.automatic_review.outcome === 'passed'
+                ? '校验通过'
+                : request.automatic_review.outcome === 'rejected'
+                  ? '未通过'
+                  : '等待依赖'
+            }}
           </span>
         </header>
         <div class="review-checks">
-          <div><span>长度</span><strong>{{ request.automatic_review.student_id.actual_length }} / {{ request.automatic_review.student_id.expected_length }} 位</strong></div>
-          <div><span>纯数字</span><strong>{{ request.automatic_review.student_id.numeric ? '通过' : '失败' }}</strong></div>
-          <div><span>入学年份</span><strong>{{ request.automatic_review.student_id.enrollment_year || '—' }} / {{ request.automatic_review.student_id.expected_year }}</strong></div>
-          <div><span>专业代码</span><strong class="mono">{{ request.automatic_review.student_id.major_code || '—' }}</strong></div>
-          <div><span>名单学号</span><strong>{{ rosterStatusLabels[request.automatic_review.roster.status] ?? request.automatic_review.roster.status }}</strong></div>
-          <div><span>名单姓名</span><strong>{{ request.automatic_review.roster.name_status ? (rosterNameStatusLabels[request.automatic_review.roster.name_status] ?? request.automatic_review.roster.name_status) : '旧版未校验' }}</strong></div>
-          <div><span>证据样本</span><strong>{{ request.automatic_review.evidence?.total_samples ?? 0 }} 条</strong></div>
+          <div>
+            <span>长度</span
+            ><strong
+              >{{ request.automatic_review.student_id.actual_length }} /
+              {{ request.automatic_review.student_id.expected_length }} 位</strong
+            >
+          </div>
+          <div>
+            <span>纯数字</span
+            ><strong>{{ request.automatic_review.student_id.numeric ? '通过' : '失败' }}</strong>
+          </div>
+          <div>
+            <span>入学年份</span
+            ><strong
+              >{{ request.automatic_review.student_id.enrollment_year || '—' }} /
+              {{ request.automatic_review.student_id.expected_year }}</strong
+            >
+          </div>
+          <div>
+            <span>专业代码</span
+            ><strong class="mono">{{
+              request.automatic_review.student_id.major_code || '—'
+            }}</strong>
+          </div>
+          <div>
+            <span>名单学号</span
+            ><strong>{{
+              rosterStatusLabels[request.automatic_review.roster.status] ??
+              request.automatic_review.roster.status
+            }}</strong>
+          </div>
+          <div>
+            <span>名单姓名</span
+            ><strong>{{
+              request.automatic_review.roster.name_status
+                ? (rosterNameStatusLabels[request.automatic_review.roster.name_status] ??
+                  request.automatic_review.roster.name_status)
+                : '旧版未校验'
+            }}</strong>
+          </div>
+          <div>
+            <span>证据样本</span
+            ><strong>{{ request.automatic_review.evidence?.total_samples ?? 0 }} 条</strong>
+          </div>
         </div>
         <div v-if="request.automatic_review.judgement" class="judge-result">
           <Bot :size="15" aria-hidden="true" />
           <div>
-            <strong>{{ request.automatic_review.judgement.decision }} · {{ request.automatic_review.judgement.confidence }}</strong>
+            <strong
+              >{{ request.automatic_review.judgement.decision }} ·
+              {{ request.automatic_review.judgement.confidence }}</strong
+            >
             <p>{{ request.automatic_review.judgement.reason }}</p>
-            <p v-if="request.automatic_review.judgement.assessments?.length" class="judgement-counts">
-              匹配 {{ request.automatic_review.judgement.matching_samples ?? 0 }} ·
-              冲突 {{ request.automatic_review.judgement.conflicting_samples ?? 0 }} ·
-              不确定 {{ request.automatic_review.judgement.uncertain_samples ?? 0 }}
+            <p
+              v-if="request.automatic_review.judgement.assessments?.length"
+              class="judgement-counts"
+            >
+              匹配 {{ request.automatic_review.judgement.matching_samples ?? 0 }} · 冲突
+              {{ request.automatic_review.judgement.conflicting_samples ?? 0 }} · 不确定
+              {{ request.automatic_review.judgement.uncertain_samples ?? 0 }}
             </p>
           </div>
         </div>
@@ -253,7 +329,10 @@ function changeRetryMax(event: Event): void {
 
       <section v-if="policy" class="detail-section policy-section">
         <header>
-          <div class="section-title"><ShieldCheck :size="17" aria-hidden="true" /><h3>自动处理策略</h3></div>
+          <div class="section-title">
+            <ShieldCheck :size="17" aria-hidden="true" />
+            <h3>自动处理策略</h3>
+          </div>
         </header>
         <div class="policy-options">
           <label class="policy-row">
@@ -267,7 +346,9 @@ function changeRetryMax(event: Event): void {
                 :checked="policy.enabled"
                 :disabled="!canManagePolicy || policyBusy"
                 :aria-label="`自动批准：${policy.enabled ? '已启用' : '已停用'}`"
-                @change="emit('policyChange', { enabled: ($event.target as HTMLInputElement).checked })"
+                @change="
+                  emit('policyChange', { enabled: ($event.target as HTMLInputElement).checked })
+                "
               />
               <span aria-hidden="true" />
               <b>{{ policy.enabled ? '已启用' : '已停用' }}</b>
@@ -284,7 +365,9 @@ function changeRetryMax(event: Event): void {
                 :checked="policy.auto_reject"
                 :disabled="!canManagePolicy || policyBusy"
                 :aria-label="`自动拒绝：${policy.auto_reject ? '已启用' : '已停用'}`"
-                @change="emit('policyChange', { auto_reject: ($event.target as HTMLInputElement).checked })"
+                @change="
+                  emit('policyChange', { auto_reject: ($event.target as HTMLInputElement).checked })
+                "
               />
               <span aria-hidden="true" />
               <b>{{ policy.auto_reject ? '已启用' : '已停用' }}</b>
@@ -293,7 +376,10 @@ function changeRetryMax(event: Event): void {
           <label class="policy-row">
             <span class="policy-copy">
               <strong>AI 自动重试</strong>
-              <small>AI 解析或自动审核失败后按间隔自动重试，服务恢复后无需人工介入。开启时会重置本群挂起申请的重试预算。</small>
+              <small
+                >AI
+                解析或自动审核失败后按间隔自动重试，服务恢复后无需人工介入。开启时会重置本群挂起申请的重试预算。</small
+              >
             </span>
             <span class="policy-switch">
               <input
@@ -302,7 +388,11 @@ function changeRetryMax(event: Event): void {
                 :checked="policy.ai_retry_enabled"
                 :disabled="!canManagePolicy || policyBusy"
                 :aria-label="`AI 自动重试：${policy.ai_retry_enabled ? '已启用' : '已停用'}`"
-                @change="emit('policyChange', { ai_retry_enabled: ($event.target as HTMLInputElement).checked })"
+                @change="
+                  emit('policyChange', {
+                    ai_retry_enabled: ($event.target as HTMLInputElement).checked,
+                  })
+                "
               />
               <span aria-hidden="true" />
               <b>{{ policy.ai_retry_enabled ? '已启用' : '已停用' }}</b>
@@ -311,7 +401,9 @@ function changeRetryMax(event: Event): void {
           <label class="policy-row">
             <span class="policy-copy">
               <strong>自动重试次数</strong>
-              <small>重试轮次上限，不含首次尝试；每轮解析内部仍会多次尝试。超过上限后暂停并等待人工处理或手动重试。</small>
+              <small
+                >重试轮次上限，不含首次尝试；每轮解析内部仍会多次尝试。超过上限后暂停并等待人工处理或手动重试。</small
+              >
             </span>
             <span class="policy-number">
               <input
@@ -334,7 +426,10 @@ function changeRetryMax(event: Event): void {
 
       <section class="detail-section timeline-section">
         <header>
-          <div class="section-title"><History :size="17" aria-hidden="true" /><h3>历史记录</h3></div>
+          <div class="section-title">
+            <History :size="17" aria-hidden="true" />
+            <h3>历史记录</h3>
+          </div>
           <span>{{ decisions.length }} 条记录</span>
         </header>
         <div v-if="decisions.length" class="timeline">
@@ -343,10 +438,16 @@ function changeRetryMax(event: Event): void {
             <XCircle v-else-if="decision.status === 'failed'" :size="16" aria-hidden="true" />
             <Clock3 v-else :size="16" aria-hidden="true" />
             <div>
-              <strong>{{ decision.action === 'approve' ? '批准' : '拒绝' }} · {{ decision.status }}</strong>
+              <strong
+                >{{ decision.action === 'approve' ? '批准' : '拒绝' }} ·
+                {{ decision.status }}</strong
+              >
               <span>{{ decision.actor?.display_name || '系统' }} · {{ decision.source }}</span>
               <p v-if="decision.reason">{{ decision.reason }}</p>
-              <p v-if="decision.review_snapshot?.judgement">AI：{{ decision.review_snapshot.judgement.decision }} · {{ decision.review_snapshot.judgement.confidence }}</p>
+              <p v-if="decision.review_snapshot?.judgement">
+                AI：{{ decision.review_snapshot.judgement.decision }} ·
+                {{ decision.review_snapshot.judgement.confidence }}
+              </p>
             </div>
             <time class="mono">{{ timeFormatter.format(new Date(decision.started_at)) }}</time>
           </article>
@@ -356,10 +457,22 @@ function changeRetryMax(event: Event): void {
 
       <footer v-if="canDecide" class="decision-actions">
         <span v-if="!canAct">当前状态不能再次处理。</span>
-        <button data-test="reject-request" class="reject-button" type="button" :disabled="!canAct" @click="emit('reject')">
+        <button
+          data-test="reject-request"
+          class="reject-button"
+          type="button"
+          :disabled="!canAct"
+          @click="emit('reject')"
+        >
           <XCircle :size="17" aria-hidden="true" />拒绝申请
         </button>
-        <button data-test="approve-request" class="approve-button" type="button" :disabled="!canAct" @click="emit('approve')">
+        <button
+          data-test="approve-request"
+          class="approve-button"
+          type="button"
+          :disabled="!canAct"
+          @click="emit('approve')"
+        >
           <CheckCircle2 :size="17" aria-hidden="true" />批准入群
         </button>
       </footer>
@@ -563,8 +676,12 @@ blockquote {
   font-size: 11px;
 }
 
-.validation-state--valid { color: var(--color-success); }
-.validation-state--invalid { color: var(--color-danger); }
+.validation-state--valid {
+  color: var(--color-success);
+}
+.validation-state--invalid {
+  color: var(--color-danger);
+}
 
 .review-outcome {
   padding: 3px 7px;
@@ -574,8 +691,14 @@ blockquote {
   border-radius: 4px;
 }
 
-.review-outcome--passed { color: var(--color-success); background: var(--color-success-surface); }
-.review-outcome--rejected { color: var(--color-danger); background: var(--color-danger-surface); }
+.review-outcome--passed {
+  color: var(--color-success);
+  background: var(--color-success-surface);
+}
+.review-outcome--rejected {
+  color: var(--color-danger);
+  background: var(--color-danger-surface);
+}
 
 .review-checks {
   display: grid;
@@ -593,8 +716,14 @@ blockquote {
   background: var(--color-surface);
 }
 
-.review-checks span { color: var(--color-text-secondary); font-size: 10px; }
-.review-checks strong { overflow-wrap: anywhere; font-size: 11px; }
+.review-checks span {
+  color: var(--color-text-secondary);
+  font-size: 10px;
+}
+.review-checks strong {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
 
 .judge-result {
   display: grid;
@@ -608,10 +737,21 @@ blockquote {
 
 .judge-result strong,
 .judge-result p,
-.review-reason { margin: 0; font-size: 11px; }
-.judge-result p { margin-top: 2px; }
-.judge-result .judgement-counts { color: var(--color-text-secondary); font-size: 10px; }
-.review-reason { margin-top: 9px; color: var(--color-text-secondary); }
+.review-reason {
+  margin: 0;
+  font-size: 11px;
+}
+.judge-result p {
+  margin-top: 2px;
+}
+.judge-result .judgement-counts {
+  color: var(--color-text-secondary);
+  font-size: 10px;
+}
+.review-reason {
+  margin-top: 9px;
+  color: var(--color-text-secondary);
+}
 
 .retry-state {
   padding: 3px 7px;
