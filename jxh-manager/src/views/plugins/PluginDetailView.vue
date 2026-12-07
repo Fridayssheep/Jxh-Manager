@@ -201,7 +201,7 @@ onMounted(() => {
         @change="switchTab"
       />
 
-      <section v-if="activePage?.kind === 'overview'" class="plugin-workspace">
+      <section v-show="activePage?.kind === 'overview'" class="plugin-workspace">
         <header class="section-header">
           <div>
             <h2>插件概览</h2>
@@ -246,7 +246,7 @@ onMounted(() => {
         </div>
       </section>
 
-      <section v-else-if="activePage?.kind === 'groups'" class="plugin-workspace">
+      <section v-show="activePage?.kind === 'groups'" class="plugin-workspace">
         <header class="section-header">
           <div>
             <h2>群启用</h2>
@@ -257,7 +257,7 @@ onMounted(() => {
         <PluginGroupMatrix :plugin="plugin" />
       </section>
 
-      <section v-else-if="activePage?.kind === 'commands'" class="plugin-workspace">
+      <section v-show="activePage?.kind === 'commands'" class="plugin-workspace">
         <header class="section-header">
           <div>
             <h2>命令</h2>
@@ -277,21 +277,21 @@ onMounted(() => {
         </div>
       </section>
 
-      <section v-else-if="activePage?.kind === 'link'" class="plugin-workspace plugin-link-page">
+      <section v-show="activePage?.kind === 'link'" class="plugin-workspace plugin-link-page">
         <header class="section-header">
           <div>
-            <h2>{{ activePage.label }}</h2>
+            <h2>{{ activePage?.label }}</h2>
             <p>该页面由插件自行提供，将在新标签页打开。</p>
           </div>
         </header>
         <a
           class="plugin-link-button"
-          :href="activePage.url"
+          :href="activePage?.url"
           target="_blank"
           rel="noopener noreferrer"
         >
           <ExternalLink :size="16" aria-hidden="true" />
-          打开{{ activePage.label }}
+          打开{{ activePage?.label }}
         </a>
       </section>
     </template>
