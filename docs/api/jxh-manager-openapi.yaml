@@ -1478,6 +1478,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /join-requests/{request_id}:
     parameters:
       - $ref: '#/components/parameters/JoinRequestId'
@@ -1615,6 +1621,10 @@ paths:
           $ref: '#/components/responses/Conflict'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /commands:
     get:
       tags: [Commands]
@@ -2938,6 +2948,22 @@ components:
             error:
               code: precondition_required
               message: 请求必须携带 If-Match
+              request_id: req_01J4ZP8Y
+              fields: {}
+              retryable: false
+    InternalError:
+      description: 服务端内部错误
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: internal_error
+              message: 服务端内部错误
               request_id: req_01J4ZP8Y
               fields: {}
               retryable: false
