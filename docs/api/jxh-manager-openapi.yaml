@@ -21,6 +21,8 @@ tags:
     description: NapCat 群目录
   - name: Settings
     description: 全局与群级功能设置
+  - name: Plugins
+    description: 外部插件的发现、状态与群级启用
   - name: Join Requests
     description: 入群申请、决策和自动处理策略
   - name: Commands
@@ -2394,6 +2396,192 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /plugins:
+    get:
+      tags: [Plugins]
+      summary: 列出已发现的插件
+      operationId: listPlugins
+      x-stage: phase_3
+      x-status: implemented
+      responses:
+        '200':
+          description: 有效插件列表与加载失败的 manifest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /plugins/{plugin_id}:
+    parameters:
+      - $ref: '#/components/parameters/PluginId'
+    get:
+      tags: [Plugins]
+      summary: 获取单个插件详情
+      operationId: getPlugin
+      x-stage: phase_3
+      x-status: implemented
+      responses:
+        '200':
+          description: 插件 manifest、状态与全局启用设置
+          headers:
+            ETag:
+              description: 全局设置的 revision，更新时原样传入 If-Match。
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /plugins/{plugin_id}/groups:
+    parameters:
+      - $ref: '#/components/parameters/PluginId'
+    get:
+      tags: [Plugins]
+      summary: 查询插件在群维度的启用状态
+      operationId: listPluginGroups
+      x-stage: phase_3
+      x-status: implemented
+      parameters:
+        - name: query
+          in: query
+          schema:
+            type: string
+        - name: enabled
+          in: query
+          schema:
+            type: boolean
+        - name: source
+          in: query
+          schema:
+            type: string
+            enum: [group, global, default]
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 插件群维度状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginGroupList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /groups/{group_id}/plugins:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    get:
+      tags: [Plugins]
+      summary: 查询单个群可见的插件
+      operationId: listGroupPlugins
+      x-stage: phase_3
+      x-status: implemented
+      responses:
+        '200':
+          description: 群维度插件启用状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPluginList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /plugins/{plugin_id}/global:
+    parameters:
+      - $ref: '#/components/parameters/PluginId'
+    patch:
+      tags: [Plugins]
+      summary: 更新插件全局启用状态
+      operationId: updatePluginGlobal
+      x-stage: phase_3
+      x-status: implemented
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginEnabledPatch'
+      responses:
+        '200':
+          description: 更新后的全局设置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginSetting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+  /plugins/{plugin_id}/groups/{group_id}:
+    parameters:
+      - $ref: '#/components/parameters/PluginId'
+      - $ref: '#/components/parameters/GroupId'
+    patch:
+      tags: [Plugins]
+      summary: 更新插件在指定群的启用状态
+      operationId: updatePluginGroup
+      x-stage: phase_3
+      x-status: implemented
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginEnabledPatch'
+      responses:
+        '200':
+          description: 更新后的群级设置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginGroup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
 components:
   securitySchemes:
     cookieAuth:
@@ -2465,6 +2653,14 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Identifier'
+    PluginId:
+      name: plugin_id
+      in: path
+      required: true
+      description: 插件 manifest 中的稳定标识
+      schema:
+        type: string
+        pattern: '^[a-z][a-z0-9-]{1,63}$'
     JoinRequestId:
       name: request_id
       in: path
@@ -2735,6 +2931,216 @@ components:
                   fields: {}
                   retryable: true
   schemas:
+    PluginPageKind:
+      type: string
+      enum: [overview, groups, commands, link]
+    PluginPage:
+      type: object
+      additionalProperties: false
+      required: [key, label, icon, kind]
+      properties:
+        key:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{0,31}$'
+        label:
+          type: string
+          maxLength: 64
+        icon:
+          type: string
+        kind:
+          $ref: '#/components/schemas/PluginPageKind'
+        url:
+          type: string
+          format: uri
+    PluginCommandPermission:
+      type: string
+      enum: [everyone, group_admin, maintainer]
+    PluginCommand:
+      type: object
+      additionalProperties: false
+      required: [name, aliases, description, permission, require_mention]
+      properties:
+        name:
+          type: string
+          pattern: '^/[a-zA-Z0-9_-]{1,32}$'
+        aliases:
+          type: array
+          items:
+            type: string
+            pattern: '^/[a-zA-Z0-9_-]{1,32}$'
+        description:
+          type: string
+          maxLength: 200
+        permission:
+          $ref: '#/components/schemas/PluginCommandPermission'
+        require_mention:
+          type: boolean
+    PluginStatus:
+      type: string
+      enum: [unknown, online, offline]
+    PluginSetting:
+      type: object
+      additionalProperties: false
+      required: [enabled, revision, updated_at, source]
+      properties:
+        enabled:
+          type: boolean
+        revision:
+          type: integer
+          minimum: 0
+          description: 0 表示没有该作用域的显式设置。
+        updated_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        source:
+          type: string
+          enum: [group, global, default]
+    Plugin:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, manifest_version, icon, order, default_enabled, pages, commands, status, last_seen_at, last_send_at, global, enabled_group_count]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{1,63}$'
+        name:
+          type: string
+          maxLength: 64
+        description:
+          type: string
+          maxLength: 500
+        manifest_version:
+          type: string
+        icon:
+          type: string
+        order:
+          type: integer
+        default_enabled:
+          type: boolean
+        pages:
+          type: array
+          items:
+            $ref: '#/components/schemas/PluginPage'
+        commands:
+          type: array
+          items:
+            $ref: '#/components/schemas/PluginCommand'
+        status:
+          $ref: '#/components/schemas/PluginStatus'
+        last_seen_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        last_send_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        global:
+          $ref: '#/components/schemas/PluginSetting'
+        enabled_group_count:
+          type: integer
+          minimum: 0
+    PluginInvalid:
+      type: object
+      additionalProperties: false
+      required: [directory, error]
+      properties:
+        directory:
+          type: string
+        error:
+          type: string
+    PluginList:
+      type: object
+      additionalProperties: false
+      required: [items, invalid_plugins]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Plugin'
+        invalid_plugins:
+          type: array
+          items:
+            $ref: '#/components/schemas/PluginInvalid'
+    PluginGroup:
+      type: object
+      additionalProperties: false
+      required: [group_id, name, bot_role, enabled, source, revision]
+      properties:
+        group_id:
+          $ref: '#/components/schemas/Identifier'
+        name:
+          type: string
+        bot_role:
+          type: string
+          enum: [owner, admin, member, unknown]
+        enabled:
+          type: boolean
+        source:
+          type: string
+          enum: [group, global, default]
+        revision:
+          type: integer
+          minimum: 0
+    PluginGroupList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, has_more, global]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PluginGroup'
+        next_cursor:
+          type: [string, 'null']
+        has_more:
+          type: boolean
+        global:
+          $ref: '#/components/schemas/PluginSetting'
+    GroupPlugin:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, manifest_version, icon, order, status, enabled, source, revision]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        manifest_version:
+          type: string
+        icon:
+          type: string
+        order:
+          type: integer
+        status:
+          $ref: '#/components/schemas/PluginStatus'
+        enabled:
+          type: boolean
+        source:
+          type: string
+          enum: [group, global, default]
+        revision:
+          type: integer
+          minimum: 0
+    GroupPluginList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupPlugin'
+    PluginEnabledPatch:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
     Identifier:
       type: string
       minLength: 1

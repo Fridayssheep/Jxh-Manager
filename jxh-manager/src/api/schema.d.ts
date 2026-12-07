@@ -1051,10 +1051,215 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 列出已发现的插件 */
+        get: operations["listPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{plugin_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 插件 manifest 中的稳定标识 */
+                plugin_id: components["parameters"]["PluginId"];
+            };
+            cookie?: never;
+        };
+        /** 获取单个插件详情 */
+        get: operations["getPlugin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{plugin_id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 插件 manifest 中的稳定标识 */
+                plugin_id: components["parameters"]["PluginId"];
+            };
+            cookie?: never;
+        };
+        /** 查询插件在群维度的启用状态 */
+        get: operations["listPluginGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{group_id}/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        /** 查询单个群可见的插件 */
+        get: operations["listGroupPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{plugin_id}/global": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 插件 manifest 中的稳定标识 */
+                plugin_id: components["parameters"]["PluginId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 更新插件全局启用状态 */
+        patch: operations["updatePluginGlobal"];
+        trace?: never;
+    };
+    "/plugins/{plugin_id}/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 插件 manifest 中的稳定标识 */
+                plugin_id: components["parameters"]["PluginId"];
+                group_id: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 更新插件在指定群的启用状态 */
+        patch: operations["updatePluginGroup"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        PluginPageKind: "overview" | "groups" | "commands" | "link";
+        PluginPage: {
+            key: string;
+            label: string;
+            icon: string;
+            kind: components["schemas"]["PluginPageKind"];
+            /** Format: uri */
+            url?: string;
+        };
+        /** @enum {string} */
+        PluginCommandPermission: "everyone" | "group_admin" | "maintainer";
+        PluginCommand: {
+            name: string;
+            aliases: string[];
+            description: string;
+            permission: components["schemas"]["PluginCommandPermission"];
+            require_mention: boolean;
+        };
+        /** @enum {string} */
+        PluginStatus: "unknown" | "online" | "offline";
+        PluginSetting: {
+            enabled: boolean;
+            /** @description 0 表示没有该作用域的显式设置。 */
+            revision: number;
+            updated_at: components["schemas"]["Timestamp"] | null;
+            /** @enum {string} */
+            source: "group" | "global" | "default";
+        };
+        Plugin: {
+            id: string;
+            name: string;
+            description: string;
+            manifest_version: string;
+            icon: string;
+            order: number;
+            default_enabled: boolean;
+            pages: components["schemas"]["PluginPage"][];
+            commands: components["schemas"]["PluginCommand"][];
+            status: components["schemas"]["PluginStatus"];
+            last_seen_at: components["schemas"]["Timestamp"] | null;
+            last_send_at: components["schemas"]["Timestamp"] | null;
+            global: components["schemas"]["PluginSetting"];
+            enabled_group_count: number;
+        };
+        PluginInvalid: {
+            directory: string;
+            error: string;
+        };
+        PluginList: {
+            items: components["schemas"]["Plugin"][];
+            invalid_plugins: components["schemas"]["PluginInvalid"][];
+        };
+        PluginGroup: {
+            group_id: components["schemas"]["Identifier"];
+            name: string;
+            /** @enum {string} */
+            bot_role: "owner" | "admin" | "member" | "unknown";
+            enabled: boolean;
+            /** @enum {string} */
+            source: "group" | "global" | "default";
+            revision: number;
+        };
+        PluginGroupList: {
+            items: components["schemas"]["PluginGroup"][];
+            next_cursor: string | null;
+            has_more: boolean;
+            global: components["schemas"]["PluginSetting"];
+        };
+        GroupPlugin: {
+            id: string;
+            name: string;
+            description: string;
+            manifest_version: string;
+            icon: string;
+            order: number;
+            status: components["schemas"]["PluginStatus"];
+            enabled: boolean;
+            /** @enum {string} */
+            source: "group" | "global" | "default";
+            revision: number;
+        };
+        GroupPluginList: {
+            items: components["schemas"]["GroupPlugin"][];
+        };
+        PluginEnabledPatch: {
+            enabled: boolean;
+        };
         /** @description 不透明字符串标识；客户端不得推断前缀、长度或编码含义。 */
         Identifier: string;
         /** @description NapCat 原始申请 flag；服务端不得截断、哈希、重编码或生成平行标识。 */
@@ -2591,6 +2796,8 @@ export interface components {
         /** @description 同一操作者和 operation 下用于副作用去重的客户端生成键 */
         IdempotencyKey: string;
         GroupId: components["schemas"]["Identifier"];
+        /** @description 插件 manifest 中的稳定标识 */
+        PluginId: string;
         /** @description NapCat 申请 flag 的字符串表示 */
         JoinRequestId: components["schemas"]["JoinRequestIdentifier"];
         CommandId: components["schemas"]["Identifier"];
@@ -4733,6 +4940,188 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 有效插件列表与加载失败的 manifest */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 插件 manifest 中的稳定标识 */
+                plugin_id: components["parameters"]["PluginId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 插件 manifest、状态与全局启用设置 */
+            200: {
+                headers: {
+                    /** @description 全局设置的 revision，更新时原样传入 If-Match。 */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plugin"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPluginGroups: {
+        parameters: {
+            query?: {
+                query?: string;
+                enabled?: boolean;
+                source?: "group" | "global" | "default";
+                /** @description 由服务端签发且绑定当前筛选和排序条件的不透明游标 */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description 插件 manifest 中的稳定标识 */
+                plugin_id: components["parameters"]["PluginId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 插件群维度状态 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginGroupList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listGroupPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 群维度插件启用状态 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupPluginList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePluginGlobal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 资源 version 的带双引号十进制表示，例如 "7" */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description 插件 manifest 中的稳定标识 */
+                plugin_id: components["parameters"]["PluginId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginEnabledPatch"];
+            };
+        };
+        responses: {
+            /** @description 更新后的全局设置 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginSetting"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    updatePluginGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 资源 version 的带双引号十进制表示，例如 "7" */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description 插件 manifest 中的稳定标识 */
+                plugin_id: components["parameters"]["PluginId"];
+                group_id: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginEnabledPatch"];
+            };
+        };
+        responses: {
+            /** @description 更新后的群级设置 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginGroup"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
 }
