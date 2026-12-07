@@ -95,7 +95,6 @@ async function toggle(item: PluginGroup, enabled: boolean): Promise<void> {
     )
     item.enabled = updated.enabled
     item.revision = updated.revision
-    item.source = 'group'
     notice.value = '群级插件开关已更新'
     noticeTone.value = 'success'
   } catch (reason) {

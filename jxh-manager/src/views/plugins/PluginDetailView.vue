@@ -101,7 +101,6 @@ async function toggleGlobal(enabled: boolean): Promise<void> {
     const updated = await pluginsApi.setGlobal(plugin.value.id, enabled, previous.revision)
     plugin.value.global.enabled = updated.enabled
     plugin.value.global.revision = updated.revision
-    plugin.value.global.source = 'global'
     plugins.upsert(plugin.value)
     notice.value = '全局插件开关已更新'
     noticeTone.value = 'success'
