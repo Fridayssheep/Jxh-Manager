@@ -192,7 +192,7 @@ onMounted(() => {
         @change="switchTab"
       />
 
-      <section v-if="activePage?.key === 'overview'" class="plugin-workspace">
+      <section v-if="activePage?.kind === 'overview'" class="plugin-workspace">
         <header class="section-header">
           <div>
             <h2>插件概览</h2>
@@ -237,7 +237,7 @@ onMounted(() => {
         </div>
       </section>
 
-      <section v-else-if="activePage?.key === 'groups'" class="plugin-workspace">
+      <section v-else-if="activePage?.kind === 'groups'" class="plugin-workspace">
         <header class="section-header">
           <div>
             <h2>群启用</h2>
@@ -248,7 +248,7 @@ onMounted(() => {
         <PluginGroupMatrix :plugin="plugin" />
       </section>
 
-      <section v-else-if="activePage?.key === 'commands'" class="plugin-workspace">
+      <section v-else-if="activePage?.kind === 'commands'" class="plugin-workspace">
         <header class="section-header">
           <div>
             <h2>命令</h2>
