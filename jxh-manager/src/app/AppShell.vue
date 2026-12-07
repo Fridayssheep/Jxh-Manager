@@ -6,7 +6,9 @@ import { LogOut, Menu, RefreshCw, X } from '@lucide/vue'
 import logoAvatar from '@/assets/logo-avatar.webp'
 import { useSlidingIndicator } from '@/composables/useSlidingIndicator'
 import { useAuthStore } from '@/stores/auth'
+import { usePluginsStore } from '@/stores/plugins'
 import { canAccessNavigation, managementNavigation, primaryNavigation } from './navigation'
+import { pluginIcon } from './plugin-icons'
 
 withDefaults(
   defineProps<{
@@ -19,6 +21,7 @@ withDefaults(
 
 const emit = defineEmits<{ refresh: [] }>()
 const auth = useAuthStore()
+const plugins = usePluginsStore()
 const route = useRoute()
 const router = useRouter()
 const sidebar = ref<HTMLElement | null>(null)
@@ -34,7 +37,7 @@ const { indicatorStyle: navigationHighlightStyle, updateIndicator: updateNavigat
     observeElements: () =>
       Array.from(
         sidebar.value?.querySelectorAll<HTMLElement>(
-          '.sidebar-navigation, .sidebar-management',
+          '.sidebar-navigation, .sidebar-plugins, .sidebar-management',
         ) ?? [],
       ),
   })
@@ -44,6 +47,26 @@ const visiblePrimaryNavigation = computed(() =>
 )
 const visibleManagementNavigation = computed(() =>
   managementNavigation.filter((item) => canAccessNavigation(item, auth.permissions)),
+)
+const pluginNavigation = computed(() =>
+  plugins.items
+    .filter(() => auth.hasPermission('settings:read'))
+    .slice()
+    .sort((left, right) => left.order - right.order || left.name.localeCompare(right.name))
+    .map((plugin) => ({
+      label: plugin.name,
+      to: `/plugins/${plugin.id}`,
+      icon: pluginIcon(plugin.icon),
+      status: plugin.status,
+    })),
+)
+
+watch(
+  () => auth.isAuthenticated,
+  (authenticated) => {
+    if (authenticated) void plugins.ensureLoaded()
+  },
+  { immediate: true },
 )
 
 function closeMobileMenu(): void {
@@ -67,6 +90,7 @@ watch(
     () => route.path,
     () => visiblePrimaryNavigation.value.map((item) => item.to).join('|'),
     () => visibleManagementNavigation.value.map((item) => item.to).join('|'),
+    () => pluginNavigation.value.map((item) => item.to).join('|'),
     mobileMenuOpen,
   ],
   () => {
@@ -121,6 +145,28 @@ watch(
           >
             {{ pendingJoinRequests > 99 ? '99+' : pendingJoinRequests }}
           </span>
+        </RouterLink>
+      </nav>
+
+      <nav v-if="pluginNavigation.length" class="sidebar-plugins" aria-label="插件">
+        <span class="navigation-label">插件</span>
+        <RouterLink
+          v-for="item in pluginNavigation"
+          :key="item.to"
+          :to="item.to"
+          class="navigation-item"
+          :aria-label="item.label"
+          :title="item.label"
+          @click="closeMobileMenu"
+        >
+          <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ item.label }}</span>
+          <span
+            v-if="item.status !== 'online'"
+            class="plugin-status-dot"
+            :class="`plugin-status-dot--${item.status}`"
+            :aria-label="item.status === 'offline' ? '插件离线' : '插件状态未知'"
+          />
         </RouterLink>
       </nav>
 
@@ -254,12 +300,14 @@ watch(
 }
 
 .sidebar-navigation,
+.sidebar-plugins,
 .sidebar-management {
   display: grid;
   gap: 4px;
   padding: 12px 12px 0 16px;
 }
 
+.sidebar-plugins,
 .sidebar-management {
   margin-top: auto;
   padding-bottom: 16px;
@@ -460,6 +508,7 @@ watch(
   }
 
   .sidebar-navigation,
+  .sidebar-plugins,
   .sidebar-management {
     padding: 10px 8px 0;
   }
@@ -521,6 +570,7 @@ watch(
   }
 
   .sidebar-navigation,
+  .sidebar-plugins,
   .sidebar-management {
     padding: 10px 12px 0 16px;
   }
@@ -561,5 +611,20 @@ watch(
   .page-viewport {
     padding: 20px 16px 32px;
   }
+}
+.plugin-status-dot {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--color-text-secondary);
+}
+
+.plugin-status-dot--offline {
+  background: var(--color-danger);
+}
+
+.plugin-status-dot--unknown {
+  background: var(--color-warning);
 }
 </style>

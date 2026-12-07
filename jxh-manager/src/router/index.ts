@@ -17,6 +17,7 @@ import AuditLogsView from '@/views/audit/AuditLogsView.vue'
 import UsersView from '@/views/users/UsersView.vue'
 import AccountView from '@/views/account/AccountView.vue'
 import SystemView from '@/views/system/SystemView.vue'
+import PluginDetailView from '@/views/plugins/PluginDetailView.vue'
 import { resolveAuthNavigation } from './guard'
 
 const router = createRouter({
@@ -117,6 +118,12 @@ const router = createRouter({
       name: 'system',
       component: SystemView,
       meta: { permission: 'system:read', title: '系统设置' },
+    },
+    {
+      path: '/plugins/:pluginId/:pageKey?',
+      name: 'plugin-detail',
+      component: PluginDetailView,
+      meta: { permission: 'settings:read', title: '插件' },
     },
   ],
 })

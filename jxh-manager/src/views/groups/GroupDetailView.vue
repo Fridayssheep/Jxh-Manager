@@ -10,6 +10,7 @@ import type { Group, GroupSettings } from '@/api/types'
 import ResourceState from '@/components/feedback/ResourceState.vue'
 import VersionConflict from '@/components/feedback/VersionConflict.vue'
 import FeatureSettingsForm from '@/components/settings/FeatureSettingsForm.vue'
+import PluginGroupToggleList from '@/components/plugins/PluginGroupToggleList.vue'
 import {
   cloneGroupDraft,
   findUnknownTemplateVariables,
@@ -221,6 +222,16 @@ onMounted(load)
             </button>
           </div>
         </footer>
+      </section>
+
+      <section class="settings-workspace">
+        <header class="section-header">
+          <div>
+            <h2>插件</h2>
+            <p>控制该群启用的外部插件；停用后插件不能再向本群发送消息。</p>
+          </div>
+        </header>
+        <PluginGroupToggleList :group-id="groupId" />
       </section>
     </template>
   </main>
