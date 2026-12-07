@@ -1589,12 +1589,12 @@ export interface components {
             /** @default false */
             auto_reject: boolean;
             /**
-             * @description AI 解析和自动审核失败后自动重试的群级开关。
+             * @description AI 解析和自动审核失败后自动重试的群级开关。开启时会重置本群挂起申请的重试预算，并让到期的失败立即重试。
              * @default false
              */
             ai_retry_enabled: boolean;
             /**
-             * @description 自动重试次数上限，不含首次尝试。
+             * @description 自动重试轮次上限，不含首次尝试；每轮解析仍会按内部策略多次尝试。
              * @default 3
              */
             ai_retry_max_attempts: number;
@@ -1613,12 +1613,12 @@ export interface components {
              */
             auto_reject: boolean;
             /**
-             * @description AI 解析和自动审核失败后自动重试的群级开关。
+             * @description AI 解析和自动审核失败后自动重试的群级开关。开启时会重置本群挂起申请的重试预算，并让到期的失败立即重试。
              * @default false
              */
             ai_retry_enabled: boolean;
             /**
-             * @description 自动重试次数上限，不含首次尝试。
+             * @description 自动重试轮次上限，不含首次尝试；每轮解析仍会按内部策略多次尝试。
              * @default 3
              */
             ai_retry_max_attempts: number;
@@ -1843,9 +1843,11 @@ export interface components {
         JoinRequestRetryState: {
             /** @description 已使用的 AI 解析自动重试次数。 */
             ai_parse_retries: number;
+            /** @description 仅在开关开启且仍有重试预算时存在；为空表示不会自动重试解析。 */
             ai_parse_retry_after: components["schemas"]["Timestamp"] | null;
             /** @description 已使用的自动审核重试次数。 */
             review_retries: number;
+            /** @description 仅在开关开启且仍有重试预算时存在；为空表示不会自动重试审核。 */
             review_retry_after: components["schemas"]["Timestamp"] | null;
             /** @description 自动重试预算耗尽或开关关闭后，自动审核暂停，等待人工处理或手动重试。 */
             review_paused: boolean;
@@ -1869,7 +1871,7 @@ export interface components {
             student_id_assessment: components["schemas"]["StudentIdAssessment"];
             automatic_review: components["schemas"]["AutomaticReview"] | null;
             retry: components["schemas"]["JoinRequestRetryState"];
-            /** @description 当前申请是否可以手动重试。 */
+            /** @description 当前申请是否可以手动重试；手动重试不受群级自动重试开关限制。 */
             retryable: boolean;
             requested_at: components["schemas"]["Timestamp"];
             overdue: boolean;
