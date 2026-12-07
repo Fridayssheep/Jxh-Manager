@@ -14,6 +14,14 @@ const auth = useAuthStore()
 const overview = useOverviewStore()
 const runtime = useRuntimeStore()
 const router = useRouter()
+const viewKey = computed(() => {
+  const route = router.currentRoute.value
+  if (route.name === 'plugin-detail') {
+    return `plugin:${String(route.params.pluginId)}:${refreshRevision.value}`
+  }
+  return `${route.path}:${refreshRevision.value}`
+})
+
 const { status: liveStatus } = useAdminEvents({
   topics: ['overview', 'join_requests', 'scheduled_jobs', 'knowledge', 'system', 'auth'],
   enabled: computed(() => auth.isAuthenticated && auth.hasPermission('events:read')),
@@ -53,7 +61,7 @@ watch(
       @refresh="refreshRevision += 1"
     >
       <Transition name="page-rise" mode="out-in">
-        <component :is="Component" :key="`${route.path}:${refreshRevision}`" />
+        <component :is="Component" :key="viewKey" />
       </Transition>
     </AppShell>
   </RouterView>
