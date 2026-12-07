@@ -20,11 +20,13 @@ const items = ref<PluginGroup[]>([])
 const loading = ref(false)
 const loadingMore = ref(false)
 const error = ref<unknown>(null)
+const loadMoreError = ref<unknown>(null)
 const nextCursor = ref<string | null>(null)
 const hasMore = ref(false)
 const busyIds = ref(new Set<string>())
 const notice = ref<string | null>(null)
 const noticeTone = ref<'success' | 'warning' | 'danger'>('success')
+let requestSeq = 0
 
 const filters = reactive<{
   query: string
@@ -61,22 +63,33 @@ function query(cursor: string | null) {
 }
 
 async function load(reset = true): Promise<void> {
-  if (reset) loading.value = true
-  else loadingMore.value = true
-  error.value = null
+  const seq = ++requestSeq
+  if (reset) {
+    loading.value = true
+    error.value = null
+    loadMoreError.value = null
+  } else {
+    loadingMore.value = true
+    loadMoreError.value = null
+  }
   try {
     const result = await pluginsApi.listGroups(
       props.plugin.id,
       query(reset ? null : nextCursor.value),
     )
+    if (seq !== requestSeq) return
     items.value = reset ? result.items : [...items.value, ...result.items]
     nextCursor.value = result.next_cursor
     hasMore.value = result.has_more
   } catch (reason) {
-    error.value = reason
+    if (seq !== requestSeq) return
+    if (reset) error.value = reason
+    else loadMoreError.value = reason
   } finally {
-    loading.value = false
-    loadingMore.value = false
+    if (seq === requestSeq) {
+      if (reset) loading.value = false
+      else loadingMore.value = false
+    }
   }
 }
 
@@ -200,11 +213,17 @@ onMounted(() => void load())
       </div>
     </div>
 
+    <OperationNotice
+      v-if="loadMoreError"
+      message="加载更多失败，请重试。"
+      tone="danger"
+      @close="loadMoreError = null"
+    />
     <button
       v-if="hasMore"
       class="load-more"
       type="button"
-      :disabled="loadingMore"
+      :disabled="loading || loadingMore"
       @click="load(false)"
     >
       {{ loadingMore ? '正在加载' : '加载更多' }}
