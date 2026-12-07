@@ -324,6 +324,10 @@ watch(
   padding-bottom: 16px;
 }
 
+.sidebar-plugins + .sidebar-management {
+  margin-top: 0;
+}
+
 .navigation-label {
   padding: 0 8px 4px;
   color: var(--color-text-secondary);
