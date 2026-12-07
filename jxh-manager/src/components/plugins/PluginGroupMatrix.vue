@@ -66,6 +66,7 @@ async function load(reset = true): Promise<void> {
   const seq = ++requestSeq
   if (reset) {
     loading.value = true
+    loadingMore.value = false
     error.value = null
     loadMoreError.value = null
   } else {
