@@ -44,6 +44,7 @@ async function toggle(item: GroupPlugin, enabled: boolean): Promise<void> {
     const updated = await pluginsApi.setGroup(item.id, props.groupId, enabled, item.revision)
     item.enabled = updated.enabled
     item.revision = updated.revision
+    item.source = updated.source
     notice.value = '插件开关已更新'
     noticeTone.value = 'success'
   } catch (reason) {
