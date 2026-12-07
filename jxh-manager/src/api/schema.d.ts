@@ -665,6 +665,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/join-requests/bulk-retries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 批量重试挂起的 AI 解析或自动审核
+         * @description 一次最多 20 条。手动重试不受群级自动重试开关限制；仅挂起且尚待处理的申请可重试。
+         */
+        post: operations["bulkRetryJoinRequests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/join-requests/{request_id}": {
         parameters: {
             query?: never;
@@ -700,6 +720,29 @@ export interface paths {
         put?: never;
         /** 批准或拒绝单条申请 */
         post: operations["decideJoinRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/join-requests/{request_id}/retries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description NapCat 申请 flag 的字符串表示 */
+                request_id: components["parameters"]["JoinRequestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 重试单条挂起的入群申请
+         * @description 仅 AI 解析失败或自动审核已暂停/待重试且仍在挂起的申请可重试；成功后重新进入 AI 解析或自动审核流程。
+         */
+        post: operations["retryJoinRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1545,6 +1588,16 @@ export interface components {
             enabled: boolean;
             /** @default false */
             auto_reject: boolean;
+            /**
+             * @description AI 解析和自动审核失败后自动重试的群级开关。
+             * @default false
+             */
+            ai_retry_enabled: boolean;
+            /**
+             * @description 自动重试次数上限，不含首次尝试。
+             * @default 3
+             */
+            ai_retry_max_attempts: number;
             version: number;
         };
         JoinRequestPolicy: {
@@ -1559,6 +1612,16 @@ export interface components {
              * @default false
              */
             auto_reject: boolean;
+            /**
+             * @description AI 解析和自动审核失败后自动重试的群级开关。
+             * @default false
+             */
+            ai_retry_enabled: boolean;
+            /**
+             * @description 自动重试次数上限，不含首次尝试。
+             * @default 3
+             */
+            ai_retry_max_attempts: number;
             version: number;
             updated_at: components["schemas"]["Timestamp"];
             updated_by: components["schemas"]["AuditActor"] | null;
@@ -1566,6 +1629,8 @@ export interface components {
         JoinRequestPolicyPatch: {
             enabled?: boolean;
             auto_reject?: boolean;
+            ai_retry_enabled?: boolean;
+            ai_retry_max_attempts?: number;
         };
         /** @description 字段区间必须完全位于 12 位学号范围内。 */
         StudentIdSegment: {
@@ -1774,6 +1839,17 @@ export interface components {
             row_count: number;
             activated_at: components["schemas"]["Timestamp"] | null;
         };
+        /** @description AI 解析与自动审核的自动重试状态。 */
+        JoinRequestRetryState: {
+            /** @description 已使用的 AI 解析自动重试次数。 */
+            ai_parse_retries: number;
+            ai_parse_retry_after: components["schemas"]["Timestamp"] | null;
+            /** @description 已使用的自动审核重试次数。 */
+            review_retries: number;
+            review_retry_after: components["schemas"]["Timestamp"] | null;
+            /** @description 自动重试预算耗尽或开关关闭后，自动审核暂停，等待人工处理或手动重试。 */
+            review_paused: boolean;
+        };
         JoinRequestSummary: {
             request_id: components["schemas"]["JoinRequestIdentifier"];
             group: components["schemas"]["GroupReference"];
@@ -1792,6 +1868,9 @@ export interface components {
             ai_parse: components["schemas"]["AIParseResult"];
             student_id_assessment: components["schemas"]["StudentIdAssessment"];
             automatic_review: components["schemas"]["AutomaticReview"] | null;
+            retry: components["schemas"]["JoinRequestRetryState"];
+            /** @description 当前申请是否可以手动重试。 */
+            retryable: boolean;
             requested_at: components["schemas"]["Timestamp"];
             overdue: boolean;
             version: number;
@@ -1874,6 +1953,26 @@ export interface components {
             confirmed_count: number;
             failed_count: number;
             unknown_count: number;
+        };
+        BulkJoinRetryItem: {
+            request_id: components["schemas"]["JoinRequestIdentifier"];
+            version: number;
+        };
+        BulkJoinRetryRequest: {
+            group_id: components["schemas"]["Identifier"];
+            items: components["schemas"]["BulkJoinRetryItem"][];
+        };
+        BulkJoinRetryItemResult: {
+            request_id: components["schemas"]["JoinRequestIdentifier"];
+            /** @enum {string} */
+            outcome: "queued" | "conflict" | "not_found" | "not_retryable" | "error";
+            join_request: components["schemas"]["JoinRequestSummary"] | null;
+            error: components["schemas"]["Error"] | null;
+        };
+        BulkJoinRetryResult: {
+            items: components["schemas"]["BulkJoinRetryItemResult"][];
+            queued_count: number;
+            failed_count: number;
         };
         /** @description 完整命令名，仅允许斜杠、小写 ASCII 字母、数字、下划线和连字符。 */
         CommandName: string;
@@ -4077,6 +4176,36 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    bulkRetryJoinRequests: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同一操作者和 operation 下用于副作用去重的客户端生成键 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkJoinRetryRequest"];
+            };
+        };
+        responses: {
+            /** @description 逐条重试结果，允许 queued 与各类失败混合 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJoinRetryResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getJoinRequest: {
         parameters: {
             query?: never;
@@ -4181,6 +4310,42 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
             502: components["responses"]["BadGateway"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    retryJoinRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 资源 version 的带双引号十进制表示，例如 "7" */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description 同一操作者和 operation 下用于副作用去重的客户端生成键 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description NapCat 申请 flag 的字符串表示 */
+                request_id: components["parameters"]["JoinRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 重试已受理，返回重置后的申请 */
+            200: {
+                headers: {
+                    /** @description 重试后的申请版本。 */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listCommands: {

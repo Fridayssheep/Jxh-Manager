@@ -1446,6 +1446,38 @@ paths:
           $ref: '#/components/responses/BadGateway'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /join-requests/bulk-retries:
+    post:
+      tags: [Join Requests]
+      summary: 批量重试挂起的 AI 解析或自动审核
+      description: 一次最多 20 条。手动重试不受群级自动重试开关限制；仅挂起且尚待处理的申请可重试。
+      operationId: bulkRetryJoinRequests
+      x-stage: phase_2
+      x-status: implemented
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkJoinRetryRequest'
+      responses:
+        '200':
+          description: 逐条重试结果，允许 queued 与各类失败混合
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkJoinRetryResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /join-requests/{request_id}:
     parameters:
       - $ref: '#/components/parameters/JoinRequestId'
@@ -1542,6 +1574,47 @@ paths:
           $ref: '#/components/responses/BadGateway'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /join-requests/{request_id}/retries:
+    parameters:
+      - $ref: '#/components/parameters/JoinRequestId'
+    post:
+      tags: [Join Requests]
+      summary: 重试单条挂起的入群申请
+      description: 仅 AI 解析失败或自动审核已暂停/待重试且仍在挂起的申请可重试；成功后重新进入 AI 解析或自动审核流程。
+      operationId: retryJoinRequest
+      x-stage: phase_2
+      x-status: implemented
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: 重试已受理，返回重置后的申请
+          headers:
+            ETag:
+              description: 重试后的申请版本。
+              schema:
+                type: string
+                example: '"7"'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
   /commands:
     get:
       tags: [Commands]
@@ -3880,7 +3953,7 @@ components:
     JoinRequestPolicySummary:
       type: object
       additionalProperties: false
-      required: [enabled, auto_reject, version]
+      required: [enabled, auto_reject, ai_retry_enabled, ai_retry_max_attempts, version]
       properties:
         enabled:
           type: boolean
@@ -3888,6 +3961,16 @@ components:
         auto_reject:
           type: boolean
           default: false
+        ai_retry_enabled:
+          type: boolean
+          default: false
+          description: AI 解析和自动审核失败后自动重试的群级开关。开启时会重置本群挂起申请的重试预算，并让到期的失败立即重试。
+        ai_retry_max_attempts:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 3
+          description: 自动重试轮次上限，不含首次尝试；每轮解析仍会按内部策略多次尝试。
         version:
           type: integer
           minimum: 1
@@ -3900,6 +3983,8 @@ components:
         - mode
         - required_fields
         - auto_reject
+        - ai_retry_enabled
+        - ai_retry_max_attempts
         - version
         - updated_at
         - updated_by
@@ -3923,6 +4008,16 @@ components:
           type: boolean
           default: false
           description: AI 解析成功但申请字段无效时，使用全局拒绝消息自动拒绝。
+        ai_retry_enabled:
+          type: boolean
+          default: false
+          description: AI 解析和自动审核失败后自动重试的群级开关。开启时会重置本群挂起申请的重试预算，并让到期的失败立即重试。
+        ai_retry_max_attempts:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 3
+          description: 自动重试轮次上限，不含首次尝试；每轮解析仍会按内部策略多次尝试。
         version:
           type: integer
           minimum: 1
@@ -3941,6 +4036,12 @@ components:
           type: boolean
         auto_reject:
           type: boolean
+        ai_retry_enabled:
+          type: boolean
+        ai_retry_max_attempts:
+          type: integer
+          minimum: 1
+          maximum: 10
     StudentIdSegment:
       type: object
       description: 字段区间必须完全位于 12 位学号范围内。
@@ -4472,6 +4573,35 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Timestamp'
             - type: 'null'
+    JoinRequestRetryState:
+      type: object
+      description: AI 解析与自动审核的自动重试状态。
+      additionalProperties: false
+      required: [ai_parse_retries, ai_parse_retry_after, review_retries, review_retry_after, review_paused]
+      properties:
+        ai_parse_retries:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: 已使用的 AI 解析自动重试次数。
+        ai_parse_retry_after:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+          description: 仅在开关开启且仍有重试预算时存在；为空表示不会自动重试解析。
+        review_retries:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: 已使用的自动审核重试次数。
+        review_retry_after:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+          description: 仅在开关开启且仍有重试预算时存在；为空表示不会自动重试审核。
+        review_paused:
+          type: boolean
+          description: 自动重试预算耗尽或开关关闭后，自动审核暂停，等待人工处理或手动重试。
     JoinRequestSummary:
       type: object
       additionalProperties: false
@@ -4489,6 +4619,8 @@ components:
         - ai_parse
         - student_id_assessment
         - automatic_review
+        - retry
+        - retryable
         - requested_at
         - overdue
         - version
@@ -4532,6 +4664,11 @@ components:
           oneOf:
             - $ref: '#/components/schemas/AutomaticReview'
             - type: 'null'
+        retry:
+          $ref: '#/components/schemas/JoinRequestRetryState'
+        retryable:
+          type: boolean
+          description: 当前申请是否可以手动重试；手动重试不受群级自动重试开关限制。
         requested_at:
           $ref: '#/components/schemas/Timestamp'
         overdue:
@@ -4765,6 +4902,63 @@ components:
           type: integer
           minimum: 0
         unknown_count:
+          type: integer
+          minimum: 0
+    BulkJoinRetryItem:
+      type: object
+      additionalProperties: false
+      required: [request_id, version]
+      properties:
+        request_id:
+          $ref: '#/components/schemas/JoinRequestIdentifier'
+        version:
+          type: integer
+          minimum: 1
+    BulkJoinRetryRequest:
+      type: object
+      additionalProperties: false
+      required: [group_id, items]
+      properties:
+        group_id:
+          $ref: '#/components/schemas/Identifier'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/BulkJoinRetryItem'
+    BulkJoinRetryItemResult:
+      type: object
+      additionalProperties: false
+      required: [request_id, outcome, join_request, error]
+      properties:
+        request_id:
+          $ref: '#/components/schemas/JoinRequestIdentifier'
+        outcome:
+          type: string
+          enum: [queued, conflict, not_found, not_retryable, error]
+        join_request:
+          oneOf:
+            - $ref: '#/components/schemas/JoinRequestSummary'
+            - type: 'null'
+        error:
+          oneOf:
+            - $ref: '#/components/schemas/Error'
+            - type: 'null'
+    BulkJoinRetryResult:
+      type: object
+      additionalProperties: false
+      required: [items, queued_count, failed_count]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BulkJoinRetryItemResult'
+        queued_count:
+          type: integer
+          minimum: 0
+        failed_count:
           type: integer
           minimum: 0
     CommandName:

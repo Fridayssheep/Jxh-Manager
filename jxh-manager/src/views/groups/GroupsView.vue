@@ -341,15 +341,24 @@ async function updateJoinPolicy(group: Group, patch: JoinRequestPolicyPatch): Pr
             join_request_policy: {
               enabled: updated.enabled,
               auto_reject: updated.auto_reject,
+              ai_retry_enabled: updated.ai_retry_enabled,
+              ai_retry_max_attempts: updated.ai_retry_max_attempts,
               version: updated.version,
             },
           }
         : item,
     )
     policyNoticeTone.value = 'success'
-    const policyName = 'enabled' in patch ? '自动批准' : '自动拒绝'
-    const enabled = 'enabled' in patch ? patch.enabled : patch.auto_reject
-    policyNotice.value = `已${enabled ? '启用' : '停用'} ${group.name}的${policyName}。`
+    if ('ai_retry_enabled' in patch) {
+      const enabled = patch.ai_retry_enabled
+      policyNotice.value = `已${enabled ? '启用' : '停用'} ${group.name}的 AI 自动重试。`
+    } else if ('ai_retry_max_attempts' in patch) {
+      policyNotice.value = `已将 ${group.name}的 AI 自动重试次数上限设为 ${patch.ai_retry_max_attempts} 次。`
+    } else {
+      const policyName = 'enabled' in patch ? '自动批准' : '自动拒绝'
+      const enabled = 'enabled' in patch ? patch.enabled : patch.auto_reject
+      policyNotice.value = `已${enabled ? '启用' : '停用'} ${group.name}的${policyName}。`
+    }
   } catch (reason) {
     if (reason instanceof AdminApiError && reason.status === 409) {
       policyNoticeTone.value = 'warning'
@@ -555,6 +564,8 @@ onMounted(() => {
           :group-name="group.name"
           :enabled="group.join_request_policy.enabled"
           :auto-reject="group.join_request_policy.auto_reject"
+          :retry-enabled="group.join_request_policy.ai_retry_enabled"
+          :retry-max-attempts="group.join_request_policy.ai_retry_max_attempts"
           :disabled="!auth.hasPermission('join_policies:write')"
           :busy="policyBusyIds.has(group.group_id)"
           @change="updateJoinPolicy(group, $event)"

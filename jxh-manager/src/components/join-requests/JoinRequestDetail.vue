@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock3,
   History,
+  RotateCcw,
   ShieldCheck,
   UserRound,
   XCircle,
@@ -25,6 +26,7 @@ const props = defineProps<{
   policy: JoinRequestPolicy | null
   loading: boolean
   policyBusy?: boolean
+  retryBusy?: boolean
   canDecide: boolean
   canManagePolicy: boolean
 }>()
@@ -32,6 +34,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   approve: []
   reject: []
+  retry: []
   policyChange: [patch: JoinRequestPolicyPatch]
 }>()
 
@@ -78,6 +81,48 @@ const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
 const canAct = computed(
   () => props.canDecide && props.request?.decision_status === 'pending',
 )
+
+const retryVisible = computed(() => {
+  const request = props.request
+  if (!request || request.decision_status !== 'pending') return false
+  return (
+    request.ai_parse.status === 'failed' ||
+    request.retry.review_paused ||
+    request.retry.ai_parse_retries > 0 ||
+    request.retry.review_retries > 0 ||
+    request.retry.ai_parse_retry_after !== null ||
+    request.retry.review_retry_after !== null
+  )
+})
+
+const retryLimitText = computed(() =>
+  props.policy ? `（上限 ${props.policy.ai_retry_max_attempts} 次）` : '',
+)
+
+const retryStateLabel = computed(() => {
+  const request = props.request
+  if (!request) return ''
+  if (request.retry.review_paused) return '自动审核已暂停'
+  if (request.retry.ai_parse_retry_after || request.retry.review_retry_after) return '等待自动重试'
+  if (request.retryable) return '可手动重试'
+  return '自动重试'
+})
+
+const parseRetryExhausted = computed(() => {
+  const request = props.request
+  return !!request && request.ai_parse.status === 'failed' && !request.retry.ai_parse_retry_after
+})
+
+function changeRetryMax(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const parsed = Number.parseInt(input.value, 10)
+  if (!props.policy) return
+  input.value = String(props.policy.ai_retry_max_attempts)
+  if (!Number.isFinite(parsed)) return
+  const next = Math.min(10, Math.max(1, parsed))
+  if (next === props.policy.ai_retry_max_attempts) return
+  emit('policyChange', { ai_retry_max_attempts: next })
+}
 </script>
 
 <template>
@@ -134,6 +179,45 @@ const canAct = computed(
           <span>{{ request.ai_parse.fields.valid ? '字段完整且格式有效' : request.ai_parse.fields.validation_errors.join('；') }}</span>
         </div>
         <p v-else class="ai-empty">当前没有可展示的结构化字段。</p>
+      </section>
+
+      <section v-if="retryVisible" class="detail-section retry-section">
+        <header>
+          <div class="section-title"><RotateCcw :size="17" aria-hidden="true" /><h3>AI 自动重试</h3></div>
+          <span :class="['retry-state', request.retry.review_paused ? 'retry-state--paused' : 'retry-state--waiting']">
+            {{ retryStateLabel }}
+          </span>
+        </header>
+        <div class="retry-summary">
+          <p v-if="request.ai_parse.status === 'failed'">
+            AI 解析失败，已自动重试 {{ request.retry.ai_parse_retries }} 次{{ retryLimitText }}。
+          </p>
+          <p v-if="parseRetryExhausted">
+            解析自动重试已用尽或未开启，等待人工处理或手动重试。
+          </p>
+          <p v-if="request.retry.ai_parse_retry_after">
+            解析重试计划：{{ timeFormatter.format(new Date(request.retry.ai_parse_retry_after)) }}
+          </p>
+          <p v-if="request.retry.review_retries > 0">
+            自动审核已重试 {{ request.retry.review_retries }} 次{{ retryLimitText }}。
+          </p>
+          <p v-if="request.retry.review_retry_after">
+            审核重试计划：{{ timeFormatter.format(new Date(request.retry.review_retry_after)) }}
+          </p>
+          <p v-if="request.retry.review_paused">
+            自动重试预算已用尽或开关已关闭，等待人工处理或手动重试。
+          </p>
+        </div>
+        <button
+          v-if="canDecide && request.retryable"
+          data-test="retry-request"
+          class="retry-button"
+          type="button"
+          :disabled="retryBusy"
+          @click="emit('retry')"
+        >
+          <RotateCcw :size="16" aria-hidden="true" />{{ retryBusy ? '正在重试' : '立即重试' }}
+        </button>
       </section>
 
       <section v-if="request.automatic_review" class="detail-section review-section">
@@ -204,6 +288,45 @@ const canAct = computed(
               />
               <span aria-hidden="true" />
               <b>{{ policy.auto_reject ? '已启用' : '已停用' }}</b>
+            </span>
+          </label>
+          <label class="policy-row">
+            <span class="policy-copy">
+              <strong>AI 自动重试</strong>
+              <small>AI 解析或自动审核失败后按间隔自动重试，服务恢复后无需人工介入。开启时会重置本群挂起申请的重试预算。</small>
+            </span>
+            <span class="policy-switch">
+              <input
+                type="checkbox"
+                data-test="policy-ai-retry"
+                :checked="policy.ai_retry_enabled"
+                :disabled="!canManagePolicy || policyBusy"
+                :aria-label="`AI 自动重试：${policy.ai_retry_enabled ? '已启用' : '已停用'}`"
+                @change="emit('policyChange', { ai_retry_enabled: ($event.target as HTMLInputElement).checked })"
+              />
+              <span aria-hidden="true" />
+              <b>{{ policy.ai_retry_enabled ? '已启用' : '已停用' }}</b>
+            </span>
+          </label>
+          <label class="policy-row">
+            <span class="policy-copy">
+              <strong>自动重试次数</strong>
+              <small>重试轮次上限，不含首次尝试；每轮解析内部仍会多次尝试。超过上限后暂停并等待人工处理或手动重试。</small>
+            </span>
+            <span class="policy-number">
+              <input
+                type="number"
+                min="1"
+                max="10"
+                step="1"
+                inputmode="numeric"
+                data-test="policy-ai-retry-max"
+                :value="policy.ai_retry_max_attempts"
+                :disabled="!canManagePolicy || policyBusy || !policy.ai_retry_enabled"
+                :aria-label="`AI 自动重试次数上限，当前 ${policy.ai_retry_max_attempts} 次`"
+                @change="changeRetryMax"
+              />
+              <b>次</b>
             </span>
           </label>
         </div>
@@ -489,6 +612,72 @@ blockquote {
 .judge-result p { margin-top: 2px; }
 .judge-result .judgement-counts { color: var(--color-text-secondary); font-size: 10px; }
 .review-reason { margin-top: 9px; color: var(--color-text-secondary); }
+
+.retry-state {
+  padding: 3px 7px;
+  color: var(--color-warning);
+  font-size: 10px;
+  background: var(--color-warning-surface);
+  border-radius: 4px;
+}
+
+.retry-state--paused {
+  color: var(--color-danger);
+  background: var(--color-danger-surface);
+}
+
+.retry-summary {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.retry-summary p {
+  margin: 0;
+}
+
+.retry-button {
+  display: flex;
+  height: 34px;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 0 11px;
+  color: var(--color-brand-action);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--color-surface);
+  border: 1px solid var(--color-brand-border);
+  border-radius: var(--radius-control);
+}
+
+.retry-button:disabled {
+  opacity: 0.56;
+}
+
+.policy-number {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.policy-number input {
+  width: 52px;
+  height: 26px;
+  padding: 0 6px;
+  text-align: center;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+}
+
+.policy-number input:focus-visible {
+  outline: 2px solid var(--color-brand-action);
+  outline-offset: 1px;
+}
 
 .policy-switch {
   position: relative;

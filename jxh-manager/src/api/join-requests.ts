@@ -4,6 +4,8 @@ import type {
   AdmissionRosterStatus,
   BulkJoinDecisionRequest,
   BulkJoinDecisionResult,
+  BulkJoinRetryRequest,
+  BulkJoinRetryResult,
   JoinDecisionList,
   JoinDecisionRequest,
   JoinDecisionResult,
@@ -106,6 +108,29 @@ export const joinRequestsApi = {
   async bulkDecide(payload: BulkJoinDecisionRequest): Promise<BulkJoinDecisionResult> {
     return unwrap(
       await api.POST('/join-requests/bulk-decisions', {
+        params: { header: { 'Idempotency-Key': createIdempotencyKey() } },
+        body: payload,
+      }),
+    )
+  },
+
+  async retry(requestId: string, version: number): Promise<JoinRequest> {
+    return unwrap(
+      await api.POST('/join-requests/{request_id}/retries', {
+        params: {
+          path: { request_id: requestId },
+          header: {
+            'If-Match': ifMatch(version),
+            'Idempotency-Key': createIdempotencyKey(),
+          },
+        },
+      }),
+    )
+  },
+
+  async bulkRetry(payload: BulkJoinRetryRequest): Promise<BulkJoinRetryResult> {
+    return unwrap(
+      await api.POST('/join-requests/bulk-retries', {
         params: { header: { 'Idempotency-Key': createIdempotencyKey() } },
         body: payload,
       }),

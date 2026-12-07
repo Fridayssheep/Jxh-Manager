@@ -7,6 +7,7 @@ import {
   Clock3,
   FilterX,
   RefreshCw,
+  RotateCcw,
   Search,
   XCircle,
 } from '@lucide/vue'
@@ -15,6 +16,7 @@ import { AdminApiError } from '@/api/client'
 import { joinRequestsApi, type JoinRequestListQuery } from '@/api/join-requests'
 import type {
   BulkJoinDecisionResult,
+  BulkJoinRetryResult,
   JoinDecision,
   JoinDecisionAction,
   JoinDecisionRequest,
@@ -51,6 +53,7 @@ const policy = ref<JoinRequestPolicy | null>(null)
 const policyBusy = ref(false)
 const selectedIds = ref(new Set<string>())
 const decisionBusy = ref(false)
+const retryBusy = ref(false)
 const operationResult = ref<string | null>(null)
 const operationTone = ref<'success' | 'danger' | 'unknown' | 'warning'>('success')
 const requestScroll = ref<HTMLElement | null>(null)
@@ -146,6 +149,7 @@ const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
 const selectedItems = computed(() =>
   items.value.filter((item) => selectedIds.value.has(item.request_id)),
 )
+const selectedRetryable = computed(() => selectedItems.value.filter((item) => item.retryable))
 const selectionGroupId = computed(() => selectedItems.value[0]?.group.group_id ?? null)
 const selectionGroupName = computed(() => selectedItems.value[0]?.group.name ?? '')
 const dialogCount = computed(() => (dialog.scope === 'bulk' ? selectedItems.value.length : 1))
@@ -360,6 +364,78 @@ function showBulkResult(result: BulkJoinDecisionResult): void {
   result.items.forEach((item) => replaceSummary(item.join_request))
 }
 
+function showBulkRetryResult(result: BulkJoinRetryResult): void {
+  operationTone.value = result.failed_count
+    ? result.queued_count
+      ? 'warning'
+      : 'danger'
+    : 'success'
+  operationResult.value = `批量重试完成：已重新排队 ${result.queued_count}，失败 ${result.failed_count}。`
+  result.items.forEach((item) => {
+    if (item.join_request) replaceSummary(item.join_request)
+  })
+}
+
+function showRetryError(reason: unknown, batch: boolean): void {
+  if (reason instanceof TypeError) {
+    operationTone.value = 'unknown'
+    operationResult.value = '重试结果未知。连接在请求过程中中断，请刷新后再确认申请状态。'
+  } else if (reason instanceof AdminApiError && reason.status === 409) {
+    operationTone.value = 'warning'
+    operationResult.value = '申请已变化或不再可重试，请刷新后重试。'
+  } else {
+    operationTone.value = 'danger'
+    operationResult.value =
+      reason instanceof AdminApiError ? reason.message : batch ? '批量重试失败。' : '重试失败。'
+  }
+}
+
+async function retrySingle(): Promise<void> {
+  if (!detail.value || retryBusy.value) return
+  retryBusy.value = true
+  operationResult.value = null
+  const requestId = detail.value.request_id
+  const groupId = detail.value.group.group_id
+  try {
+    const updated = await joinRequestsApi.retry(requestId, detail.value.version)
+    detail.value = updated
+    replaceSummary(updated)
+    operationTone.value = 'success'
+    operationResult.value = '已重新排队，AI 将重新解析或审核该申请。'
+  } catch (reason) {
+    showRetryError(reason, false)
+    if (activeId.value === requestId) {
+      await loadRequestDetail(requestId, groupId, { reloadPolicy: false })
+    }
+  } finally {
+    retryBusy.value = false
+  }
+}
+
+async function retrySelected(): Promise<void> {
+  const targets = selectedRetryable.value
+  const groupId = selectionGroupId.value
+  if (!targets.length || !groupId || retryBusy.value) return
+  retryBusy.value = true
+  operationResult.value = null
+  try {
+    const result = await joinRequestsApi.bulkRetry({
+      group_id: groupId,
+      items: targets.map((item) => ({ request_id: item.request_id, version: item.version })),
+    })
+    showBulkRetryResult(result)
+    selectedIds.value = new Set()
+    const currentId = activeId.value
+    if (currentId && result.items.some((item) => item.request_id === currentId && item.outcome === 'queued')) {
+      await loadRequestDetail(currentId, groupId, { reloadPolicy: false })
+    }
+  } catch (reason) {
+    showRetryError(reason, true)
+  } finally {
+    retryBusy.value = false
+  }
+}
+
 async function confirmDecision(reason: string | undefined): Promise<void> {
   if (dialog.action === 'reject' && !reason) return
   decisionBusy.value = true
@@ -422,10 +498,16 @@ async function updatePolicy(patch: JoinRequestPolicyPatch): Promise<void> {
       patch,
       policy.value.version,
     )
-    const automaticRejection = 'auto_reject' in patch
-    const enabled = automaticRejection ? patch.auto_reject : patch.enabled
     operationTone.value = 'success'
-    operationResult.value = `${automaticRejection ? '自动拒绝' : '自动批准'}策略已${enabled ? '启用' : '停用'}。`
+    if ('ai_retry_enabled' in patch) {
+      operationResult.value = `AI 自动重试已${patch.ai_retry_enabled ? '启用' : '停用'}。`
+    } else if ('ai_retry_max_attempts' in patch) {
+      operationResult.value = `AI 自动重试次数上限已设为 ${patch.ai_retry_max_attempts} 次。`
+    } else {
+      const automaticRejection = 'auto_reject' in patch
+      const enabled = automaticRejection ? patch.auto_reject : patch.enabled
+      operationResult.value = `${automaticRejection ? '自动拒绝' : '自动批准'}策略已${enabled ? '启用' : '停用'}。`
+    }
   } catch (reason) {
     operationTone.value = reason instanceof AdminApiError && reason.status === 409 ? 'warning' : 'danger'
     operationResult.value =
@@ -523,8 +605,18 @@ onBeforeUnmount(() => {
 
     <div v-if="selectedItems.length" class="bulk-bar">
       <span>已选 {{ selectedItems.length }} 条 · {{ selectionGroupName }}</span>
-      <small>批量处理仅限同一群，最多 20 条。</small>
+      <small>批量处理仅限同一群，最多 20 条。手动重试不受群级自动重试开关限制。</small>
       <button type="button" @click="selectedIds = new Set()">清除选择</button>
+      <button
+        v-if="selectedRetryable.length"
+        data-test="bulk-retry"
+        class="bulk-retry"
+        type="button"
+        :disabled="retryBusy"
+        @click="retrySelected"
+      >
+        <RotateCcw :size="16" aria-hidden="true" />批量重试{{ selectedRetryable.length !== selectedItems.length ? `（${selectedRetryable.length}）` : '' }}
+      </button>
       <button data-test="bulk-reject" class="bulk-reject" type="button" @click="openDecision('reject', 'bulk')">
         <XCircle :size="16" aria-hidden="true" />批量拒绝
       </button>
@@ -602,6 +694,19 @@ onBeforeUnmount(() => {
                   <footer>
                     <span>{{ item.group.name }}</span>
                     <span :class="['ai-label', `ai-label--${item.ai_parse.status}`]">{{ aiLabels[item.ai_parse.status] ?? item.ai_parse.status }}</span>
+                    <span
+                      v-if="item.decision_status === 'pending' && item.retry.review_paused"
+                      class="retry-label retry-label--paused"
+                      >自动重试已暂停</span
+                    >
+                    <span
+                      v-else-if="
+                        item.decision_status === 'pending' &&
+                        (item.retry.ai_parse_retry_after || item.retry.review_retry_after)
+                      "
+                      class="retry-label"
+                      >等待自动重试</span
+                    >
                     <span v-if="item.overdue" class="overdue-label"><Clock3 :size="12" aria-hidden="true" />逾期</span>
                     <time class="mono">{{ timeFormatter.format(new Date(item.requested_at)) }}</time>
                   </footer>
@@ -627,10 +732,12 @@ onBeforeUnmount(() => {
           :policy="policy"
           :loading="detailLoading"
           :policy-busy="policyBusy"
+          :retry-busy="retryBusy"
           :can-decide="auth.hasPermission('join_requests:decide')"
           :can-manage-policy="auth.hasPermission('join_policies:write')"
           @approve="openDecision('approve', 'single')"
           @reject="openDecision('reject', 'single')"
+          @retry="retrySingle"
           @policy-change="updatePolicy"
         />
       </div>
@@ -838,8 +945,26 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-control);
 }
 
+.bulk-bar .bulk-retry { color: var(--color-brand-action); border-color: var(--color-brand-border); }
 .bulk-bar .bulk-reject { color: var(--color-danger); border-color: var(--color-danger); }
 .bulk-bar .bulk-approve { color: white; background: var(--color-success); border-color: var(--color-success); }
+
+.bulk-bar button:disabled {
+  opacity: 0.56;
+}
+
+.retry-label {
+  padding: 2px 6px;
+  color: var(--color-warning);
+  font-size: 10px;
+  background: var(--color-warning-surface);
+  border-radius: 6px;
+}
+
+.retry-label--paused {
+  color: var(--color-danger);
+  background: var(--color-danger-surface);
+}
 
 .approval-workspace {
   display: grid;

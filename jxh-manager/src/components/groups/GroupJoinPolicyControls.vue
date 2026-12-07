@@ -6,6 +6,8 @@ const props = withDefaults(
     groupName: string
     enabled: boolean
     autoReject: boolean
+    retryEnabled: boolean
+    retryMaxAttempts: number
     disabled?: boolean
     busy?: boolean
   }>(),
@@ -27,6 +29,22 @@ function changeAutoReject(event: Event): void {
   const input = event.target as HTMLInputElement
   emit('change', { auto_reject: input.checked })
   input.checked = props.autoReject
+}
+
+function changeRetryEnabled(event: Event): void {
+  const input = event.target as HTMLInputElement
+  emit('change', { ai_retry_enabled: input.checked })
+  input.checked = props.retryEnabled
+}
+
+function changeRetryMax(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const parsed = Number.parseInt(input.value, 10)
+  input.value = String(props.retryMaxAttempts)
+  if (!Number.isFinite(parsed)) return
+  const next = Math.min(10, Math.max(1, parsed))
+  if (next === props.retryMaxAttempts) return
+  emit('change', { ai_retry_max_attempts: next })
 }
 </script>
 
@@ -59,6 +77,32 @@ function changeAutoReject(event: Event): void {
       />
       <i aria-hidden="true" />
     </label>
+    <label class="policy-toggle">
+      <span>AI 重试</span>
+      <input
+        data-test="join-policy-ai-retry"
+        type="checkbox"
+        :checked="retryEnabled"
+        :aria-label="`${groupName}AI 解析与自动审核失败后自动重试`"
+        @change="changeRetryEnabled"
+      />
+      <i aria-hidden="true" />
+    </label>
+    <label class="retry-limit" :class="{ 'retry-limit--disabled': !retryEnabled }">
+      <span>次数</span>
+      <input
+        data-test="join-policy-ai-retry-max"
+        type="number"
+        min="1"
+        max="10"
+        step="1"
+        inputmode="numeric"
+        :value="retryMaxAttempts"
+        :disabled="!retryEnabled || disabled || busy"
+        :aria-label="`${groupName}AI 自动重试轮次上限，不含首次尝试`"
+        @change="changeRetryMax"
+      />
+    </label>
   </fieldset>
 </template>
 
@@ -66,6 +110,7 @@ function changeAutoReject(event: Event): void {
 .join-policy-controls {
   display: flex;
   min-width: 0;
+  flex-wrap: wrap;
   gap: 5px;
   padding: 0;
   margin: 0;
@@ -145,6 +190,41 @@ function changeAutoReject(event: Event): void {
 .policy-toggle:has(input:focus-visible) {
   outline: 2px solid var(--color-brand-action);
   outline-offset: 2px;
+}
+
+.retry-limit {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 7px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.retry-limit input {
+  width: 42px;
+  height: 22px;
+  padding: 0 4px;
+  color: var(--color-text-primary);
+  font-size: 11px;
+  text-align: center;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+}
+
+.retry-limit input:focus-visible {
+  outline: 2px solid var(--color-brand-action);
+  outline-offset: 1px;
+}
+
+.retry-limit--disabled {
+  opacity: 0.56;
 }
 
 .join-policy-controls:disabled {
