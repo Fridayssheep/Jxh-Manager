@@ -97,11 +97,13 @@ async function toggleGlobal(enabled: boolean): Promise<void> {
   plugin.value.global.enabled = enabled
   globalBusy.value = true
   notice.value = null
+  let updatedOK = false
   try {
     const updated = await pluginsApi.setGlobal(plugin.value.id, enabled, previous.revision)
     plugin.value.global.enabled = updated.enabled
     plugin.value.global.revision = updated.revision
     plugins.upsert(plugin.value)
+    updatedOK = true
     notice.value = '全局插件开关已更新'
     noticeTone.value = 'success'
   } catch (reason) {
@@ -117,6 +119,14 @@ async function toggleGlobal(enabled: boolean): Promise<void> {
     }
   } finally {
     globalBusy.value = false
+  }
+  if (!updatedOK) return
+  try {
+    const refreshed = await pluginsApi.get(plugin.value.id)
+    plugin.value = refreshed
+    plugins.upsert(refreshed)
+  } catch {
+    // Keep the locally confirmed value; the periodic navigation refresh will retry.
   }
 }
 

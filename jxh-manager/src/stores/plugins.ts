@@ -30,8 +30,8 @@ export const usePluginsStore = defineStore('plugins', () => {
   }
 
   async function ensureLoaded(): Promise<void> {
-    if (loaded.value || loading.value) return
     if (loadPromise) return loadPromise
+    if (loaded.value) return
     loadPromise = load().finally(() => {
       loadPromise = null
     })
@@ -39,8 +39,18 @@ export const usePluginsStore = defineStore('plugins', () => {
   }
 
   async function refresh(): Promise<void> {
+    if (loadPromise) await loadPromise
     loaded.value = false
     await ensureLoaded()
+  }
+
+  function reset(): void {
+    items.value = []
+    invalid.value = []
+    loading.value = false
+    error.value = null
+    loaded.value = false
+    loadPromise = null
   }
 
   function get(pluginId: string): Plugin | null {
@@ -53,5 +63,5 @@ export const usePluginsStore = defineStore('plugins', () => {
     else items.value.push(plugin)
   }
 
-  return { items, invalid, loading, error, loaded, ensureLoaded, refresh, get, upsert }
+  return { items, invalid, loading, error, loaded, ensureLoaded, refresh, reset, get, upsert }
 })

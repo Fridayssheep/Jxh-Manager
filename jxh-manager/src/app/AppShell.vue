@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { LogOut, Menu, RefreshCw, X } from '@lucide/vue'
 
@@ -65,9 +65,20 @@ watch(
   () => auth.isAuthenticated,
   (authenticated) => {
     if (authenticated) void plugins.ensureLoaded()
+    else plugins.reset()
   },
   { immediate: true },
 )
+
+let pluginStatusTimer: number | undefined
+onMounted(() => {
+  pluginStatusTimer = window.setInterval(() => {
+    if (auth.isAuthenticated) void plugins.refresh()
+  }, 30_000)
+})
+onBeforeUnmount(() => {
+  if (pluginStatusTimer !== undefined) window.clearInterval(pluginStatusTimer)
+})
 
 function closeMobileMenu(): void {
   mobileMenuOpen.value = false
